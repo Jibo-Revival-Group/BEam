@@ -295,7 +295,10 @@ function removePhotoAssets (looper) {
     }
     let chain = Promise.resolve();
     assets.forEach((asset) => {
-        chain = chain.then(() => asPromise((cb) => looper.removeAsset(asset, cb)));
+        // removeAsset drops the record before deleting the file, so an already-missing file is fine to skip.
+        chain = chain.then(() => asPromise((cb) => looper.removeAsset(asset, cb)).catch((err) => {
+            if (!err || err.code !== 'ENOENT') throw err;
+        }));
     });
     return chain;
 }
