@@ -71,7 +71,7 @@ and 200 per hour per client IP**, checked independently at BEefy. Robot IDs are
 not authenticated and can be spoofed. Either exhausted quota blocks
 a request. This does not limit native Jibo commands, transcription, Hermes, or
 any user-configured provider. Shared public IPs share the IP quota. The server
-returns HTTP 429 and Retry-After; the robot speaks a short explanation.
+returns HTTP 429 and Retry-After; the robot speaks a short explanation. The limit exists so the hosted servers can stay free forever for everyone.
 
 ### Hermes Agent
 
