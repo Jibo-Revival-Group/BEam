@@ -133,259 +133,47 @@ function runningSkill () {
     return String(current.assetPack || current.name || 'unknown').replace(/^@be\//, '');
 }
 
+// Be (jibo-skill) can't remount /usr/local or touch root's jetstream config, so BEacon saves the choice in its
+// own data folder and BEnch's S64beacon-advanced applies it as root at every boot (also after an update).
+function hubFile () { return paths.dataDir() + '/hub.json'; }
+
 function serverConfig () {
     const file = paths.jetstreamConfig();
-    const result = {
-        configPath: file,
-        available: paths.isFile(file),
-        current: null,
-        options: KNOWN_HUBS,
-        editable: paths.onRobot() && paths.isFile(file),
-        note: paths.onRobot()
-            ? 'Pick a hub or enter a custom host and port. Saving remounts RW, ' +
-              'writes the jetstream config, and kills the jetstream process. ' +
-              'Reboot the robot to apply the new hub.'
-            : 'Jetstream editing only works on the robot.'
-    };
-
-    if (!result.available) {
-        result.error = paths.onRobot()
-            ? 'Jetstream config not found at ' + file
-            : 'Not running on a robot, so there is no jetstream config to read.';
-        return result;
-    }
-
+    const result = { configPath: file, current: null, options: KNOWN_HUBS, editable: paths.onRobot() };
     try {
-        const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-        const override = (data.HubClient && data.HubClient.override) || {};
-        result.current = {
-            hostname: override.hub_hostname || null,
-            port: override.hub_port || null,
-            entrypoint: override.entrypoint_hostname || null
-        };
+        const saved = JSON.parse(fs.readFileSync(hubFile(), 'utf8'));
+        result.current = { hostname: saved.hostname, port: saved.port, entrypoint: saved.hostname };
+        return result;
+    } catch (err) { /* nothing saved yet: show what jetstream uses */ }
+    try {
+        const override = (JSON.parse(fs.readFileSync(file, 'utf8')).HubClient || {}).override || {};
+        result.current = { hostname: override.hub_hostname || null, port: override.hub_port || null, entrypoint: override.entrypoint_hostname || null };
     } catch (err) {
-        result.error = 'Could not read ' + file + ': ' + err.message;
-        result.editable = false;
+        result.error = paths.onRobot() ? 'Could not read ' + file + ': ' + err.message : 'Not running on a robot.';
     }
     return result;
 }
 
-function robotEnv () {
-    const next = {};
-    const src = process.env || {};
-    Object.keys(src).forEach((k) => { next[k] = src[k]; });
-    const pathVal = String(next.PATH || '');
-    next.PATH = '/usr/local/bin:/usr/bin:/bin:/sbin:/usr/sbin' +
-        (pathVal ? ':' + pathVal : '');
-    return next;
-}
-
-function resolveTool (name) {
-    const dirs = ['/usr/local/bin', '/usr/bin', '/bin', '/sbin', '/usr/sbin'];
-    for (let i = 0; i < dirs.length; i++) {
-        const candidate = dirs[i] + '/' + name;
-        try {
-            if (fs.existsSync(candidate)) { return candidate; }
-        } catch (err) { /* next */ }
-    }
-    return name;
-}
-
-/**
- * Find jetstream PIDs. Prefer /proc cmdline (works even when BusyBox pgrep
- * is missing from Electron's PATH). Binary on robot:
- *   /usr/local/bin/jibo-jetstream-service -c .../jibo-jetstream-service.json
- */
-function findJetstreamPids () {
-    const found = [];
-    const seen = {};
-    const add = (pid) => {
-        const id = String(pid || '').trim();
-        if (!id || !/^\d+$/.test(id) || seen[id]) { return; }
-        if (id === String(process.pid)) { return; }
-        seen[id] = true;
-        found.push(id);
-    };
-
-    // 1) Scan /proc (most reliable from inside Be)
-    try {
-        const names = fs.readdirSync('/proc');
-        for (let i = 0; i < names.length; i++) {
-            const name = names[i];
-            if (!/^\d+$/.test(name)) { continue; }
-            let cmd = '';
-            try {
-                cmd = fs.readFileSync('/proc/' + name + '/cmdline', 'utf8');
-            } catch (err) {
-                continue;
-            }
-            if (cmd.indexOf('jibo-jetstream-service') !== -1) {
-                add(name);
-            }
-        }
-    } catch (err) { /* fall through */ }
-
-    if (found.length) {
-        return { pids: found, via: '/proc/cmdline' };
-    }
-
-    const env = robotEnv();
-
-    // 2) pidof by executable basename
-    try {
-        const pidof = resolveTool('pidof');
-        const result = spawnSync(pidof, ['jibo-jetstream-service'], {
-            encoding: 'utf8',
-            env: env
-        });
-        String(result.stdout || '').split(/\s+/).forEach(add);
-        if (found.length) {
-            return { pids: found, via: 'pidof' };
-        }
-    } catch (err) { /* next */ }
-
-    // 3) pgrep -f with absolute binary
-    try {
-        const pgrep = resolveTool('pgrep');
-        const result = spawnSync(pgrep, ['-f', 'jibo-jetstream-service'], {
-            encoding: 'utf8',
-            env: env
-        });
-        String(result.stdout || '').split(/\s+/).forEach(add);
-        if (found.length) {
-            return { pids: found, via: pgrep + ' -f' };
-        }
-    } catch (err) { /* next */ }
-
-    return { pids: [], via: null };
-}
-
-function restartJetstream () {
-    // Working robot form: kill -9 $(pgrep -f jibo-jetstream-service)
-    // Be often has a stripped PATH and must use absolute tools + /proc.
-    const env = robotEnv();
-    const found = findJetstreamPids();
-    const pids = found.pids || [];
-    const killBin = resolveTool('kill');
-    const killallBin = resolveTool('killall');
-
-    if (!pids.length) {
-        // Last-ditch: killall by name (same absolute binary directory as the service)
-        try {
-            const ka = spawnSync(killallBin, ['-9', 'jibo-jetstream-service'], {
-                encoding: 'utf8',
-                env: env
-            });
-            if (ka.status === 0) {
-                return {
-                    killed: 1,
-                    via: 'killall',
-                    ok: true,
-                    command: killallBin + ' -9 jibo-jetstream-service'
-                };
-            }
-        } catch (err) { /* report below */ }
-
-        return {
-            killed: 0,
-            via: found.via,
-            ok: false,
-            error: 'no jibo-jetstream-service process visible to Be',
-            hint: 'Expected /usr/local/bin/jibo-jetstream-service. ' +
-                'If it is running as root and Be cannot see it, run: ' +
-                'kill -9 $(pgrep -f jibo-jetstream-service)',
-            command: 'kill -9 $(pgrep -f jibo-jetstream-service)'
-        };
-    }
-
-    const result = spawnSync(killBin, ['-9'].concat(pids), {
-        encoding: 'utf8',
-        env: env
-    });
-
-    // Also try the user's shell form for good measure
-    spawnSync('sh', ['-c',
-        killBin + ' -9 $(' + resolveTool('pgrep') + ' -f jibo-jetstream-service) 2>/dev/null || true'
-    ], { encoding: 'utf8', env: env });
-
-    const ok = result.status === 0 || result.status === null;
-    return {
-        killed: pids.length,
-        pids: pids,
-        via: found.via,
-        status: result.status,
-        stderr: String(result.stderr || '').trim() || null,
-        ok: ok,
-        command: killBin + ' -9 ' + pids.join(' ')
-    };
-}
-
-/**
- * Write HubClient.override and restart jetstream (same effect as point-at-server.sh).
- * body: { hostname, port }
- */
+/** body: { hostname, port }. Applied by S64beacon-advanced on the next boot. */
 function setServer (body) {
-    if (!paths.onRobot()) {
-        throw fail('Changing the jetstream hub only works on the robot.', 503);
-    }
+    if (!paths.onRobot()) throw fail('Changing the hub only works on the robot.', 503);
     const hostname = body && String(body.hostname || '').trim();
     const port = Number(body && body.port);
-    if (!hostname) {
-        throw fail('hostname is required', 400);
-    }
+    if (!/^[A-Za-z0-9.-]{1,253}$/.test(hostname || '')) throw fail('Enter an IP address or host name.', 400);
     if (!port || port < 1 || port > 65535 || port !== Math.floor(port)) {
         throw fail('port must be an integer between 1 and 65535', 400);
     }
+    fs.writeFileSync(hubFile(), JSON.stringify({ hostname: hostname, port: port }) + '\n');
+    return { ok: true, current: { hostname: hostname, port: port, entrypoint: hostname }, note: 'Restart Jibo to use ' + hostname + ':' + port + '.' };
+}
 
-    const file = paths.jetstreamConfig();
-    if (!paths.isFile(file)) {
-        throw fail('Jetstream config not found at ' + file, 404);
-    }
-
-    remountRw();
-
-    let data;
-    try {
-        data = JSON.parse(fs.readFileSync(file, 'utf8'));
-    } catch (err) {
-        throw fail('Could not read ' + file + ': ' + err.message, 500);
-    }
-
-    if (!data.HubClient || typeof data.HubClient !== 'object') {
-        data.HubClient = {};
-    }
-    data.HubClient.override = {
-        hub_port: port,
-        hub_hostname: hostname,
-        entrypoint_hostname: hostname
-    };
-
-    try {
-        fs.writeFileSync(file, JSON.stringify(data, null, 4) + '\n');
-        try { fs.chmodSync(file, 0o777); } catch (chmodErr) { /* best-effort */ }
-    } catch (err) {
-        throw fail('Could not write ' + file + ': ' + err.message, 500);
-    }
-
-    const restart = restartJetstream();
-    const restarted = !!(restart && restart.killed);
-    return {
-        ok: true,
-        current: {
-            hostname: hostname,
-            port: port,
-            entrypoint: hostname
-        },
-        jetstreamRestart: restart,
-        note: 'Jetstream hub set to ' + hostname + ':' + port +
-            (restarted
-                ? ' (killed pid ' + (restart.pids || []).join(',') +
-                  (restart.via ? ' via ' + restart.via : '') +
-                  '). Reboot the robot to apply.'
-                : ' (could not see/kill jetstream — ' +
-                  ((restart && restart.error) || 'unknown') +
-                  '). Reboot the robot to apply.')
-    };
+/** jibo-bbfw-update needs root and a stopped body service: S64beacon-advanced runs it on the next boot, before both start. */
+function updateBodyFirmware () {
+    if (!paths.onRobot()) throw fail('Updating body firmware only works on the robot.', 503);
+    fs.writeFileSync(paths.dataDir() + '/bbfw-update', '');
+    return new Promise((resolve, reject) => {
+        require('jibo').systemManager.reboot((err) => err ? reject(fail('Could not restart Jibo: ' + (err.message || err), 500)) : resolve({ ok: true }));
+    });
 }
 
 function credentialsState () {
@@ -551,6 +339,7 @@ module.exports = {
     status: status,
     serverConfig: serverConfig,
     setServer: setServer,
+    updateBodyFirmware: updateBodyFirmware,
     credentialsState: credentialsState,
     setCredentialsEndpoint: setCredentialsEndpoint,
     rewriteLegacyEndpoint: rewriteLegacyEndpoint,

@@ -245,30 +245,15 @@
         <p class="hint">Allow Home Assistant to start camera streaming. Turning this off stops any active stream.</p>
         <p class="hint" id="camera-stream-setting-status" role="status"></p>
     </div>
+    <p class="section-header">Advanced</p>
+    <div class="setting-block">
+        <button class="btn" type="button" data-action="open-advanced">Advanced…</button>
+        <p class="hint">5x1 Hub, update server, body firmware and Jibo’s birthday.</p>
+    </div>
 
 </section>
 
-<section class="panel" id="panel-server">
-    <div class="card">
-        <p class="section-header">Hub</p>
-        <p class="hint" id="server-hub-note"></p>
-        <div class="people-add-row">
-            <input id="server-host" type="text" placeholder="api.5x1.com" autocomplete="off">
-            <input id="server-port" type="text" placeholder="443" autocomplete="off">
-            <button class="btn btn-primary" type="button" data-action="save-hub">Save hub</button>
-        </div>
-        <p class="hint" id="server-hub-current"></p>
-    </div>
-    <div class="card">
-        <p class="section-header">Update endpoint</p>
-        <p class="hint">Only the endpoint is saved. Keys stay off this page.</p>
-        <div class="people-add-row">
-            <input id="server-endpoint" type="text" placeholder="http://joap.5x1.com:80" autocomplete="off">
-            <button class="btn btn-primary" type="button" data-action="save-endpoint">Save endpoint</button>
-        </div>
-        <p class="hint" id="server-endpoint-current"></p>
-    </div>
-</section>
+
 
 </main>
 
@@ -276,10 +261,6 @@
     <button class="tab is-active" data-panel="status">
         <span class="icon icon-sm icon-about" aria-hidden="true"></span>
         <span>Status</span>
-    </button>
-    <button class="tab" data-panel="server">
-        <span class="icon icon-sm icon-server" aria-hidden="true"></span>
-        <span>Server</span>
     </button>
     <button class="tab" data-panel="screen">
         <span class="icon icon-sm icon-screen" aria-hidden="true"></span>
@@ -355,6 +336,38 @@
         <div class="modal-actions">
             <button class="btn btn-flat" id="skill-settings-close" type="button">Close</button>
             <button class="btn btn-primary" id="skill-settings-save" type="button">Save</button>
+        </div>
+    </div>
+</div>
+<div class="modal" id="advanced" hidden role="dialog" aria-modal="true" aria-labelledby="advanced-title">
+    <div class="modal-box">
+        <h3 id="advanced-title">Advanced</h3>
+        <p class="section-header">5x1 Hub</p>
+        <p class="hint">Enter your 5x1 Hub’s IP address to use it instead of api.5x1.com. Leave it empty to go back to api.5x1.com. Reboot Jibo to apply.</p>
+        <label class="hint" for="server-host">Hub IP</label>
+        <input id="server-host" type="text" inputmode="decimal" placeholder="api.5x1.com" autocomplete="off">
+        <label class="hint" for="server-port">Port</label>
+        <input id="server-port" type="text" inputmode="numeric" placeholder="443" autocomplete="off">
+        <p class="hint" id="server-hub-current"></p>
+        <div class="modal-actions"><button class="btn btn-primary" type="button" data-action="save-hub">Save hub</button></div>
+
+        <p class="section-header">Update server</p>
+        <p class="hint">Where Jibo gets updates and the Store. Only the address is saved; keys stay off this page.</p>
+        <input id="server-endpoint" type="text" placeholder="http://joap.5x1.com:80" autocomplete="off" aria-label="Update server">
+        <p class="hint" id="server-endpoint-current"></p>
+        <div class="modal-actions"><button class="btn btn-primary" type="button" data-action="save-endpoint">Save update server</button></div>
+
+        <p class="section-header">Body firmware</p>
+        <p class="hint">Runs jibo-bbfw-update to reflash the motor boards in Jibo’s head, torso and base. He stops moving, flashes for a few minutes, then restarts. Keep him plugged in and don’t touch him until he’s back.</p>
+        <div class="modal-actions"><button class="btn btn-danger" type="button" data-action="bbfw-update">Update body firmware</button></div>
+
+        <p class="section-header">Jibo’s birthday</p>
+        <p class="hint">The day Jibo says he was first powered up.</p>
+        <input id="robot-birthday" type="date" aria-label="Jibo’s birthday">
+        <div class="modal-actions"><button class="btn btn-primary" type="button" data-action="save-robot-birthday">Save birthday</button></div>
+
+        <div class="modal-actions">
+            <button class="btn btn-flat" type="button" data-action="close-advanced">Close</button>
         </div>
     </div>
 </div>

@@ -114,6 +114,21 @@ function mapMember (looper) {
     };
 }
 
+/** Jibo says his birthday from his own loop member's created time (jibo.context's jibo.birthdate). */
+function setRobotBirthday (value) {
+    let created;
+    return Promise.resolve().then(() => {
+        created = parseBirthday(value);
+        if (created === null) throw fail('Birthday must be a past date (YYYY-MM-DD).', 400);
+        return ensureRobot().kb.onInit();
+    }).then(() => loadRootAndLoop(ensureRobot())).then((results) => {
+        const robot = (results[1] || []).filter(isRobotMember)[0];
+        if (!robot) throw fail('Jibo is not in the loop yet.', 404);
+        robot.created = created;
+        return asPromise((cb) => robot.save(cb));
+    }).then(() => list());
+}
+
 function loadRootAndLoop (jibo) {
     return Promise.all([
         asPromise((cb) => jibo.kb.loop.loadRoot(cb)),
@@ -548,6 +563,7 @@ module.exports = {
     addMember,
     createMember,
     updateMember,
+    setRobotBirthday,
     removeMember,
     setOwner,
     setPhoneticName,

@@ -1190,8 +1190,8 @@
         var host = $('#server-host');
         var port = $('#server-port');
         return api('POST', '/api/server', {
-            hostname: host ? host.value.trim() : 'api.5x1.com',
-            port: port ? Number(port.value) : 443
+            hostname: (host && host.value.trim()) || 'api.5x1.com',
+            port: (port && Number(port.value)) || 443
         }).then(function () {
             toast('Hub saved. Reboot the robot to apply it.', 'ok');
             return loadServer();
@@ -1237,10 +1237,6 @@
             title: 'More',
             actions: [{ action: 'refresh-etc', label: 'Refresh' }]
         },
-        server: {
-            title: 'Server',
-            actions: [{ action: 'refresh-server', label: 'Refresh' }]
-        }
     };
 
     panelMeta.menu = { title: 'Main Menu', actions: [] };
@@ -1252,8 +1248,7 @@
         reports: function () { return Promise.all([loadPeople(), loadUnits()]); },
         store: themeUI.loadStore,
         menu: menuUI.load,
-        etc: loadEtc,
-        server: loadServer
+        etc: loadEtc
     };
 
     function renderToolbar (name) {
@@ -1305,7 +1300,29 @@
         'refresh-store': function () { return themeUI.refreshStore(); },
         'refresh-reports': function () { return loaders.reports(); },
         'refresh-etc': loadEtc,
-        'refresh-server': loadServer,
+        'open-advanced': function () {
+            $('#advanced').hidden = false;
+            return Promise.all([
+                loadServer(),
+                api('GET', '/api/people').then(function (people) {
+                    var robot = (people.members || []).filter(function (m) { return m.isJibo && m.created; })[0];
+                    $('#robot-birthday').value = robot ? new Date(robot.created).toISOString().slice(0, 10) : '';
+                })
+            ]);
+        },
+        'close-advanced': function () { $('#advanced').hidden = true; },
+        'save-robot-birthday': function () {
+            return api('POST', '/api/people/robot-birthday', { birthday: $('#robot-birthday').value }).then(function () {
+                toast('Birthday saved.', 'ok');
+            });
+        },
+        'bbfw-update': function () {
+            if (!window.confirm('Update Jibo’s body firmware now? He stops moving for a few minutes and then restarts. Keep him plugged in.')) { return; }
+            return api('POST', '/api/body-firmware').then(function () {
+                $('#advanced').hidden = true;
+                toast('Updating body firmware. Jibo restarts when it’s done.', 'ok');
+            });
+        },
         'save-hub': saveHub,
         'save-endpoint': saveEndpoint,
         'save-units': saveUnits,

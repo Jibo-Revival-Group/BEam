@@ -413,6 +413,14 @@ const routes = {
         });
     }),
 
+    'POST /api/people/robot-birthday': guard((req, res) => {
+        return u.readJson(req).then((body) => sendPeople(res, people.setRobotBirthday(body && body.birthday)));
+    }),
+
+    'POST /api/body-firmware': guard((req, res) => {
+        u.sendJson(res, 200, system.updateBodyFirmware());
+    }),
+
     'POST /api/people/owner': guard((req, res) => {
         return u.readJson(req).then((body) => {
             return sendPeople(res, people.setOwner(body && body.id));
