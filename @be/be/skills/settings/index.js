@@ -3930,12 +3930,31 @@ class VolumeView extends View {
         super.loaded();
         this.numTicks = jibo.volume.MAX_VOLUME - jibo.volume.MIN_VOLUME;
         this.volume = this.getComponentById('volume').movieClip;
+        this.fitScale();
         this.volume.interactive = true;
         this.volume.hitArea = new PIXI.Rectangle(0, 0, 1280, 720);
         this.volume.button.interactive = true;
         this.volume.button.once('mousedown', this.buttonDown);
         this.updateSlider(jibo.volume.currentVolume);
         this.subscribeListen();
+    }
+    // The art is drawn for 1-10; label the low end with MIN_VOLUME (0 since volume 0) and put one tick
+    // mark on each step in between so the knob lands on them.
+    fitScale() {
+        const kids = this.volume.children;
+        const low = kids.filter(c => c instanceof PIXI.Text && c.text === '1')[0];
+        if (low) low.text = String(jibo.volume.MIN_VOLUME);
+        const marks = kids.filter(c => c instanceof PIXI.Sprite && c.texture === PIXI.Texture.fromFrame('Marker'));
+        if (!marks.length) return;
+        // The art's 8 marks sit on steps 2-9 of a 1-10 scale; keep their average sprite offset.
+        const offset = marks.reduce((sum, mark, i) => sum + mark.x - (MIN_POS + (i + 1) * SLIDER_WIDTH / 9), 0) / marks.length;
+        while (marks.length < this.numTicks - 1) {
+            const mark = new PIXI.Sprite(marks[0].texture);
+            mark.y = marks[0].y;
+            this.volume.addChildAt(mark, kids.indexOf(marks[0]));
+            marks.push(mark);
+        }
+        marks.forEach((mark, i) => { mark.visible = i < this.numTicks - 1; mark.x = MIN_POS + (i + 1) * SLIDER_WIDTH / this.numTicks + offset; });
     }
     subscribeListen() {
         let mimConfig = {
