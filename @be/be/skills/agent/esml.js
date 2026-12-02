@@ -89,6 +89,14 @@ function chunks(text, db) {
     if (chunk) out.push(chunk);
     return out;
 }
+// Emojis/animations ending the reply, split off so Jibo can listen while they play: [chunks before, tail ESML or null].
+// Dances aren't split (their music would be heard), and the tail plays silently for the same reason.
+function splitTail(list) {
+    const last = list[list.length - 1] || '', m = /((?:\s*<anim cat='(?!dance)[^']*'[^>]*\/>)+)\s*$/.exec(last);
+    if (!m) return [list, null];
+    const before = last.slice(0, m.index).trim(), rest = list.slice(0, -1).concat(before && before !== '</style>' ? [before] : []);
+    return [rest, m[1].trim().replace(/ nonBlocking='true'/g, " layers='!audio'")];
+}
 // "DO: do a silly dance" -> a dance right here instead of the cloud's ("Watch this", and Agent Mode would end).
 function danceFor(command) {
     if (!/\bdanc(e|ing)\b/i.test(command || '')) return null;
@@ -106,5 +114,5 @@ const PROMPT = ' You can also animate yourself with Jibo\'s speech markup inside
     " <style set='enthusiastic'>words</style> changes how you say them (" + STYLES.join(', ') + ");" +
     " <break size='0.5'/> pauses. To dance, use the dance tag, not a DO line; you keep chatting after it." +
     ' Use these sparingly, at most one or two per reply.';
-module.exports = { chunks: chunks, danceFor: danceFor, PROMPT: PROMPT, EMOJI_EXAMPLES: EMOJI_EXAMPLES, DANCES: DANCES,
+module.exports = { chunks: chunks, splitTail: splitTail, danceFor: danceFor, PROMPT: PROMPT, EMOJI_EXAMPLES: EMOJI_EXAMPLES, DANCES: DANCES,
     CATEGORIES: CATEGORIES, SOUNDS: SOUNDS, STYLES: STYLES };

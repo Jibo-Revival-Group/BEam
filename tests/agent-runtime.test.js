@@ -43,6 +43,7 @@ async function run() {
     const { runtime, jibo, turns, speech, requests, types } = env;
     assert.strictEqual(turns[0].options.nluRules[0], 'agent/conversation');
     assert(turns[0].options.ignoreGlobalRules); assert.strictEqual(runtime.phase, 'listening');
+    assert.strictEqual(turns[0].options.maxSpeechTimeout, 45, 'Room to talk for longer than a command (20 s)');
     const green = env.colors.length; runtime.render();
     assert.strictEqual(env.colors.length, green, 'listening leaves the light ring to Jibo\'s listening');
     assert(runtime.dot.parent); assert(!jibo.face.eye.filters, 'no tint over the listening eye');
@@ -78,6 +79,25 @@ async function run() {
     assert.strictEqual(immediatelyClosed.speech.length, 0); assert(!immediatelyClosed.runtime.hotword);
     const takeover = fixture(); await listening(takeover); takeover.jibo.jetstream.events.skillSwitch.emit(); await flush();
     assert(takeover.turns[0].cancelled); assert.strictEqual(takeover.exits(), 0, 'Do not redirect over the requested next skill');
+    // A reply ending in an emoji: he listens while it plays, and his listening eye shows once it ends.
+    const emoji = fixture(); await listening(emoji); const engaged = [];
+    emoji.jibo.embodied.listen = { disableOnce() { engaged.push('disable'); }, demoEngaged(on) { engaged.push(on); } };
+    emoji.turns[0].pending.resolve({ status: types.SUCCEEDED, result: { text: 'I love pizza' } }); await flush();
+    emoji.requests[0].pending.resolve("Me too! <anim cat='emoji' filter='pizza'/>"); await flush();
+    assert.strictEqual(emoji.speech[1].text, 'Me too!'); emoji.speech[1].pending.resolve(); await flush();
+    assert(/filter='pizza, !hf' layers='!audio'/.test(emoji.speech[2].text)); assert.strictEqual(emoji.turns.length, 2, 'Listening during the emoji');
+    assert.deepStrictEqual(engaged, ['disable']);
+    emoji.speech[2].pending.resolve(); await flush(); assert.deepStrictEqual(engaged, ['disable', true]);
+    emoji.turns[1].pending.resolve({ status: types.SUCCEEDED, result: { text: 'Bye' } }); await flush();
+    assert.deepStrictEqual(engaged, ['disable', true, false]);
+    // Talking over the emoji: no listening eye pops up afterwards.
+    const early = fixture(); await listening(early); const shown = [];
+    early.jibo.embodied.listen = { disableOnce() {}, demoEngaged(on) { shown.push(on); } };
+    early.turns[0].pending.resolve({ status: types.SUCCEEDED, result: { text: 'Hi' } }); await flush();
+    early.requests[0].pending.resolve("<anim cat='happy'/>"); await flush();
+    assert.strictEqual(early.turns.length, 2); early.jibo.jetstream.events.eos.emit();
+    early.speech[1].pending.resolve(); await flush(); assert.deepStrictEqual(shown, []);
+    await emoji.runtime.close(); await early.runtime.close();
     // Speech can end even when the transcription response never arrives.
     const transcribing = fixture();
     const realSetTimeout = global.setTimeout, realClearTimeout = global.clearTimeout;

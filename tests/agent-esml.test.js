@@ -32,6 +32,11 @@ assert.strictEqual(esml.danceFor('do an electronic dance'), "<anim cat='dance' f
 assert.strictEqual(esml.danceFor('slow dance with me'), "<anim cat='dance' filter='music, rom-slowdance' />");
 assert.strictEqual(esml.danceFor("what's the weather", db), null);
 assert.strictEqual(esml.danceFor(null, db), null);
+// Trailing emojis/animations split off (silent) so Jibo listens during them; dances and mid-reply ones stay.
+assert.deepStrictEqual(esml.splitTail(["Hi <anim cat='happy' nonBlocking='true' />"]), [['Hi'], "<anim cat='happy' layers='!audio' />"]);
+assert.deepStrictEqual(esml.splitTail(["<anim cat='emoji' filter='cat, !hf' layers='!audio' />"]), [[], "<anim cat='emoji' filter='cat, !hf' layers='!audio' />"]);
+assert.strictEqual(esml.splitTail(["Hi <anim cat='dance' filter='music, rom-silly' />"])[1], null);
+assert.strictEqual(esml.splitTail(["<anim cat='happy' nonBlocking='true' /> Hi"])[1], null);
 // The real animation database has what the prompt offers.
 assert(esml.chunks("<anim cat='emoji' filter='trophy'/><anim cat='dance' filter='silly'/>")[0].split('<anim').length === 3);
 const real = {}, all = require('../@be/be/node_modules/jibo-anim-db-animations/animdb.json');

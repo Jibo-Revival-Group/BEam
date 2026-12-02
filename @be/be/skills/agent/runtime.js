@@ -69,14 +69,22 @@ class Runtime {
         // While listening, Jibo's own listening eye and light ring show (embodied listen); otherwise green.
         if (this.phase !== 'listening') jibo.expression.setLEDColor([0, 1, 0]);
     }
-    speak(text) {
+    // early: an emoji or animation ending the reply keeps playing after this resolves, so listen() starts during it.
+    speak(text, early) {
         this.phase = 'speaking';
+        const split = early ? esml.splitTail(esml.chunks(text)) : [esml.chunks(text), null];
         // Embodied speech plays the reply's ESML (emojis, dances, animations); plain TTS would skip it.
-        return esml.chunks(text).reduce((chain, chunk) => chain.then(() => {
+        return split[0].reduce((chain, chunk) => chain.then(() => {
             if (!this.active || this.private()) return;
             this.speaking = true;
             return Promise.resolve(this.jibo.embodied.speech.speak(chunk)).then(() => { this.speaking = false; });
-        }), this.thinkingEye.stop());
+        }), this.thinkingEye.stop()).then(() => {
+            if (!split[1] || !this.active || this.private()) return;
+            this.speaking = true;
+            const tail = this.tail = Promise.resolve(this.jibo.embodied.speech.speak(split[1])).catch(() => {}).then(() => {
+                if (this.tail === tail) { this.tail = null; this.speaking = false; }
+            });
+        });
     }
     listen() {
         if (!this.active || this.private()) return;
@@ -86,12 +94,16 @@ class Runtime {
         const remaining = this.listenDeadline - Date.now();
         if (remaining <= 0) { this.leave(); return; }
         clearTimeout(this.silence); this.silence = setTimeout(() => this.leave(), remaining);
-        return jibo.jetstream.startLocalTurn({ nluRules: ['agent/conversation'], sosTimeout: remaining / 1000, ignoreGlobalRules: true, ignoreHJ: true }).then(turn => {
+        // The listening eye would cover a still-playing emoji: keep the mic open without it, show it once the emoji ends.
+        const tail = this.tail;
+        if (tail) jibo.embodied.listen.disableOnce();
+        return jibo.jetstream.startLocalTurn({ nluRules: ['agent/conversation'], sosTimeout: remaining / 1000, maxSpeechTimeout: 45, ignoreGlobalRules: true, ignoreHJ: true }).then(turn => {
             if (!this.active || this.private()) return turn.cancel();
             this.turn = turn;
+            if (tail) tail.then(() => { if (this.turn === turn && this.phase === 'listening') this.engage(true); });
             return turn.promise.then(result => {
                 if (!this.active || this.turn !== turn) return;
-                this.turn = null; clearTimeout(this.silence); this.silence = null;
+                this.turn = null; clearTimeout(this.silence); this.silence = null; this.engage(false);
                 const types = jibo.jetstream.types.TurnResultType;
                 if (result.status === types.INTERRUPTED || result.status === types.CANCELED) { this.leave(); return; }
                 const text = result.result && (result.result.text || result.result.asr && result.result.asr.text) || '';
@@ -125,7 +137,7 @@ class Runtime {
                     return (picture && !this.private() ? image.show(this.jibo, picture[1]) : Promise.resolve(null)).then(hide => {
                         if (hide && !this.active) return hide();
                         this.hide = hide;
-                        return spoken ? this.speak(spoken) : null;
+                        return spoken ? this.speak(spoken, !hide && !dance && !command) : null;
                     }).then(() => this.unshow(2000)).then(() => {
                         // A dance plays here, not through the cloud's dance (no "Watch this"), then he listens again.
                         if (dance) return this.speak(dance).then(() => bye ? this.leave() : this.listen());
@@ -156,6 +168,12 @@ class Runtime {
             image.src = taken.url;
         }));
         return Promise.all([photo, shutter]).then(results => results[0]);
+    }
+    // The listening eye and ring, shown by hand for a turn started with disableOnce (see listen).
+    engage(on) {
+        if (on === !!this.engaged) return;
+        this.engaged = on;
+        Promise.resolve(this.jibo.embodied.listen.demoEngaged(on)).catch(() => {});
     }
     unshow(delay) {
         const hide = this.hide; this.hide = null;
@@ -188,7 +206,7 @@ class Runtime {
             const listen = jibo.embodied._embodied && jibo.embodied._embodied.listen;
             if (listen) listen.eventsIn.cloudFinished.emit();
         }
-        this.turn = null;
+        this.turn = null; this.engage(false); this.tail = null;
         if (this.speaking) cleanup.push(Promise.resolve(jibo.embodied.speech.stop())); this.speaking = false;
         cleanup.push(this.unshow(0));
         if (this.attention) cleanup.push(Promise.resolve(this.attention.release())); this.attention = null;
