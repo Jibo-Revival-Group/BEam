@@ -189,11 +189,23 @@ function hookFace(jibo) {
         placeEyes(this, theme.face.eyes, factor, closed);
         return result;
     };
+    function themedBackground() {
+        return nonEyeThemesEnabled() && current && current.theme && current.theme.hasFace ? current.textures['face/background.png'] || null : undefined;
+    }
+    // Stock background textures can finish loading after display() ran; swapping one in would show the
+    // stock background until the face next redraws (seconds when idle), so keep the theme's texture.
+    const originalApplyBackground = background._applyTexture;
+    background._applyTexture = function(texture) {
+        const tex = themedBackground();
+        const result = originalApplyBackground.call(this, tex || texture);
+        if (tex && this.sprite) { this.sprite.width = 1280; this.sprite.height = 720; }
+        return result;
+    };
     const originalBackground = background.display;
     background.display = function(timestamp, dofs) {
         const result = originalBackground.call(this, timestamp, dofs);
-        if (result && nonEyeThemesEnabled() && current && current.theme && current.theme.hasFace) {
-            const tex = current.textures['face/background.png'];
+        const tex = themedBackground();
+        if (result && tex !== undefined) {
             if (tex) { this.sprite.texture = tex; this.sprite.tint = 0xffffff; }
             this.sprite.visible = !!tex;
             if (this._beamSolid) { this._beamSolid.visible = true; }

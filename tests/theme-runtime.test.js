@@ -361,6 +361,10 @@ async function run() {
     assert.strictEqual(c.background.sprite.width, 1280); assert.strictEqual(c.background.sprite.height, 720);
     assert.strictEqual(c.background._beamSolid.color, 0x123456); assert.strictEqual(c.background._beamSolid.visible, true);
     assert.strictEqual(c.background.sprite.texture.name, 'face/background.png');
+    // A stock background load that finishes after display() must not swap the stock art back in.
+    c.background._applyTexture(texture('animation-utilities/JiBO_BG_00.png', 1024, 576));
+    assert.strictEqual(c.background.sprite.texture.name, 'face/background.png', 'Late stock loads keep the theme background');
+    assert.strictEqual(c.background.sprite.width, 1280);
     recover();
     assert.strictEqual(c.eye.eyeMesh.texture.name, 'face/eye.png', 'Recovery never installs the stock eye');
     assert.strictEqual(c.background.sprite.texture.name, 'face/background.png');
