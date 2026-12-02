@@ -217,6 +217,19 @@
             <button class="btn btn-primary btn-cta" data-action="save-wake-time">Save</button>
         </div>
     </div>
+    <p class="section-header">Bluetooth</p>
+    <div class="setting-block">
+        <p class="hint">The sound Jibo plays when a phone connects to him over Bluetooth.</p>
+        <div class="store-switch settings-switch" id="bluetooth-chime-choices" role="radiogroup" aria-label="Bluetooth connect sound">
+            <span class="store-switch-slider" aria-hidden="true"></span>
+            <button class="store-switch-tab" type="button" role="radio" data-value="jibo" aria-checked="true">Chime</button>
+            <button class="store-switch-tab" type="button" role="radio" data-value="lady" aria-checked="false">Voice</button>
+            <button class="store-switch-tab" type="button" role="radio" data-value="custom" aria-checked="false">Custom</button>
+            <button class="store-switch-tab" type="button" role="radio" data-value="off" aria-checked="false">Off</button>
+        </div>
+        <div class="form-row"><label for="bluetooth-chime-file">Custom sound</label><input id="bluetooth-chime-file" type="file" accept="audio/*"></div>
+        <p class="hint" id="bluetooth-chime-status" role="status" aria-live="polite"></p>
+    </div>
     <p class="section-header">Appearance</p>
     <div class="setting-block">
         <p class="hint">Choose BEacon&rsquo;s appearance. System follows your device.</p>

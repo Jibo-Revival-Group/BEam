@@ -349,7 +349,7 @@
     }
 
     function loadEtc () {
-        return Promise.all([loadCameraStreamSetting(), loadAutoUpdate(), loadJiboSync(), loadLanguage(), loadWakeTime(), window.BEaconAgent ? window.BEaconAgent.load() : Promise.resolve()]);
+        return Promise.all([loadCameraStreamSetting(), loadAutoUpdate(), loadJiboSync(), loadLanguage(), loadWakeTime(), loadBluetoothChime(), window.BEaconAgent ? window.BEaconAgent.load() : Promise.resolve()]);
     }
 
     // Jibo's speech language: saved as soon as it is chosen; on failure the switch goes back.
@@ -362,6 +362,47 @@
     function loadLanguage () {
         return api('GET', '/api/language').then(function (data) { languageSaved = data.language; languageSwitch.set(languageSaved); });
     }
+
+    // Bluetooth connect sound: saved as soon as it is chosen; Custom needs an uploaded sound first.
+    var chimeSaved = 'jibo';
+    function renderChime (data) {
+        chimeSaved = data.sound; chimeSwitch.set(chimeSaved);
+        $('#bluetooth-chime-status').textContent = data.hasCustom ? 'A custom sound is uploaded.' : 'No custom sound uploaded yet.';
+    }
+    var chimeSwitch = window.BEaconAppearance.createSwitch($('#bluetooth-chime-choices'), function (value) {
+        if (value === 'custom' && /No custom/.test($('#bluetooth-chime-status').textContent)) { chimeSwitch.set(chimeSaved); $('#bluetooth-chime-file').click(); return; }
+        api('POST', '/api/bluetooth/chime', { sound: value }).then(function (data) { renderChime(data); toast('Bluetooth sound saved.', 'ok'); })
+            .catch(function (err) { chimeSwitch.set(chimeSaved); reportError(err); });
+    });
+    function loadBluetoothChime () { return api('GET', '/api/bluetooth/chime').then(renderChime); }
+    // Jibo's aplay plays only PCM WAV: decode whatever was picked here and send 16-bit 48 kHz stereo, at most 20 s.
+    function toWav (audio) {
+        var frames = Math.min(audio.length, 20 * 48000), view = new DataView(new ArrayBuffer(44 + frames * 4));
+        function text (at, s) { for (var i = 0; i < s.length; i++) { view.setUint8(at + i, s.charCodeAt(i)); } }
+        text(0, 'RIFF'); view.setUint32(4, 36 + frames * 4, true); text(8, 'WAVEfmt '); view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true); view.setUint16(22, 2, true); view.setUint32(24, 48000, true); view.setUint32(28, 192000, true);
+        view.setUint16(32, 4, true); view.setUint16(34, 16, true); text(36, 'data'); view.setUint32(40, frames * 4, true);
+        var left = audio.getChannelData(0), right = audio.getChannelData(audio.numberOfChannels > 1 ? 1 : 0);
+        for (var i = 0; i < frames; i++) {
+            view.setInt16(44 + i * 4, Math.max(-1, Math.min(1, left[i])) * 32767, true);
+            view.setInt16(46 + i * 4, Math.max(-1, Math.min(1, right[i])) * 32767, true);
+        }
+        return new Blob([view], { type: 'audio/wav' });
+    }
+    $('#bluetooth-chime-file').addEventListener('change', function () {
+        var input = this, picked = input.files[0];
+        if (!picked) { return; }
+        var Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        picked.arrayBuffer().then(function (buf) {
+            return new Promise(function (resolve, reject) { new Ctx(2, 48000, 48000).decodeAudioData(buf, resolve, reject); });
+        }).then(function (audio) {
+            // decodeAudioData resamples to the context's 48 kHz
+            return fetch('/api/bluetooth/chime', { method: 'PUT', headers: { 'Content-Type': 'audio/wav' }, body: toWav(audio) });
+        }, function () { throw new Error('That file isn’t a sound this browser can play.'); }).then(function (res) {
+            return res.json().then(function (data) { if (!res.ok) { throw new Error(data.error || 'Upload failed'); } return data; });
+        }).then(function (data) { renderChime(data); toast('Custom Bluetooth sound saved.', 'ok'); }).catch(reportError)
+            .then(function () { input.value = ''; });
+    });
 
     function loadWakeTime () {
         return api('GET', '/api/wake-time').then(function (data) { $('#wake-time').value = data.time; });

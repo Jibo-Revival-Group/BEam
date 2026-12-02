@@ -29,6 +29,7 @@ const location = require('./lib/location');
 const units = require('./lib/units');
 const speechLanguage = require('./lib/speech-language');
 const wakeTime = require('./lib/wake-time');
+const bluetoothChime = require('./lib/bluetooth-chime');
 const people = require('./lib/people');
 const calendars = require('./lib/calendars');
 const commute = require('./lib/commute');
@@ -364,6 +365,9 @@ const routes = {
 
     'GET /api/language': guard((req, res) => { u.sendJson(res, 200, speechLanguage.get()); }),
     'POST /api/language': guard((req, res) => u.readJson(req).then((body) => { u.sendJson(res, 200, speechLanguage.set(body && body.language)); })),
+    'GET /api/bluetooth/chime': guard((req, res) => { u.sendJson(res, 200, bluetoothChime.get()); }),
+    'POST /api/bluetooth/chime': guard((req, res) => u.readJson(req, 4096).then((body) => { u.sendJson(res, 200, bluetoothChime.set(body && body.sound)); })),
+    'PUT /api/bluetooth/chime': guard((req, res) => u.readBody(req, bluetoothChime.MAX_WAV + 1).then((buf) => { u.sendJson(res, 200, bluetoothChime.upload(buf)); })),
     'GET /api/wake-time': guard((req, res) => { u.sendJson(res, 200, wakeTime.get()); }),
     'POST /api/wake-time': guard((req, res) => u.readJson(req).then((body) => { u.sendJson(res, 200, wakeTime.set(body && body.time)); })),
 
