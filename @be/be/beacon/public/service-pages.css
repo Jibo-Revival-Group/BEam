@@ -40,7 +40,8 @@ div[style*="background"], .panel, .well, .container > .row > div { background-co
 #locationState, font[color], [style*="color: blue"], [style*="color:blue"] { color: var(--accent) !important; }
 td[bgcolor], th[bgcolor], table[bgcolor], tr[bgcolor] { background: var(--panel) !important; }   /* ASR's grey table cells */
 table[border] { border-color: var(--line) !important; }
-canvas:not(:only-child), #location canvas, .flot-base { background: #eef3f8; }   /* 2D plots draw dark marks on a clear canvas */
+/* 2D plots draw dark marks on a clear canvas. Only the bottom canvas: plots stack a clear overlay canvas on top (flot, CanvasJS) */
+canvas:first-of-type:not(:only-child), #location canvas, .flot-base { background: #eef3f8; }
 .btn-danger { background: #5a1d22 !important; border-color: #a33a3f !important; }
 .btn-success { background: #173d2a !important; border-color: #2f7a52 !important; }
 #ProcessListTable, #systemInfoTable { width: 100%; }
