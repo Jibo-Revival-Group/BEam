@@ -137,6 +137,10 @@ const routes = {
         return u.readJson(req, 4096).then(body => cameraController.configure(body && body.enabled))
             .then(data => u.sendJson(res, 200, data));
     }),
+    'GET /api/advanced-security': guard((req, res) => { u.sendJson(res, 200, { enabled: require('./lib/advanced-security').get() }); }),
+    'POST /api/advanced-security': guard((req, res) => {
+        return u.readJson(req, 4096).then(body => u.sendJson(res, 200, { enabled: require('./lib/advanced-security').set(body && body.enabled) }));
+    }),
     'GET /api/auto-update': guard((req, res) => { u.sendJson(res, 200, { enabled: require('./lib/auto-update').get() }); }),
     'POST /api/auto-update': guard((req, res) => {
         return u.readJson(req, 4096).then(body => u.sendJson(res, 200, { enabled: require('./lib/auto-update').set(body && body.enabled) }));
@@ -154,7 +158,8 @@ const routes = {
     'GET /api/camera-stream/image': guard(cameraStream.image),
     'GET /api/camera-stream/video': guard(cameraStream.stream),
     'GET /api/status': guard((req, res) => {
-        u.sendJson(res, 200, Object.assign(system.status(), { battery: battery.summary() }));
+        // beReady: Be has fully started (a current skill); Advanced Security Mode opens SSH while it isn't.
+        u.sendJson(res, 200, Object.assign(system.status(), { battery: battery.summary(), beReady: !!(global.be && global.be.currentSkill) }));
     }),
 
     'GET /api/skills': guard((req, res) => {

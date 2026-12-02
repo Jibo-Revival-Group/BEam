@@ -349,7 +349,7 @@
     }
 
     function loadEtc () {
-        return Promise.all([loadCameraStreamSetting(), loadAutoUpdate(), loadJiboSync(), loadLanguage(), loadWakeTime(), loadBluetoothChime(), window.BEaconAgent ? window.BEaconAgent.load() : Promise.resolve()]);
+        return Promise.all([loadCameraStreamSetting(), loadAutoUpdate(), loadJiboSync(), loadLanguage(), loadWakeTime(), loadAdvancedSecurity(), loadBluetoothChime(), window.BEaconAgent ? window.BEaconAgent.load() : Promise.resolve()]);
     }
 
     // Jibo's speech language: saved as soon as it is chosen; on failure the switch goes back.
@@ -491,6 +491,25 @@
         }).catch(function (error) {
             input.checked = previous;
             $('#auto-update-status').textContent = error.message;
+            reportError(error);
+        }).then(function () { input.disabled = false; });
+    });
+
+    function loadAdvancedSecurity () {
+        return api('GET', '/api/advanced-security').then(function (data) {
+            var input = $('#advanced-security-enabled');
+            input.checked = data.enabled === true;
+            input.disabled = false;
+        });
+    }
+    $('#advanced-security-enabled').addEventListener('change', function () {
+        var input = this, previous = !input.checked;
+        input.disabled = true;
+        api('POST', '/api/advanced-security', { enabled: input.checked }).then(function (data) {
+            input.checked = data.enabled === true;
+            $('#advanced-security-status').textContent = data.enabled ? 'On. Ports close within 15 seconds.' : 'Off. Ports open within 15 seconds.';
+        }).catch(function (error) {
+            input.checked = previous;
             reportError(error);
         }).then(function () { input.disabled = false; });
     });

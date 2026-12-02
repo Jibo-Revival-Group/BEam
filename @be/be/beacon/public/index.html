@@ -249,6 +249,15 @@
         <p class="hint">Installs new versions of skills and themes from the Store when they come out. Uploaded ZIPs are not updated.</p>
         <p class="hint" id="auto-update-status" role="status"></p>
     </div>
+    <p class="section-header">Advanced Security Mode</p>
+    <div class="setting-block">
+        <label class="unit-choice">
+            <input id="advanced-security-enabled" type="checkbox" disabled>
+            <span>Close every port except BEacon</span>
+        </label>
+        <p class="hint">Only BEacon (port 8123) accepts connections from your network. SSH, AirPlay and the Services page&rsquo;s developer pages stop working. If Jibo doesn&rsquo;t finish starting or BEacon stops answering for 3 minutes, SSH (port 22) opens so he can be fixed.</p>
+        <p class="hint" id="advanced-security-status" role="status"></p>
+    </div>
     <p class="section-header">Camera streaming</p>
     <div class="setting-block">
         <label class="unit-choice">
