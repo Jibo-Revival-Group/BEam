@@ -150,7 +150,12 @@ function create(options) {
             });
             if (!id) { fresh.catalogVersion = 2; }
             save(fresh); return catalog();
-        })).then(value => { release(); return value; }, err => { release(); throw err; });
+        })).then(value => {
+            release();
+            // Background refreshes fetch every banner now, so the Store shows them from disk at once.
+            if (automatic === true) { value.entries.forEach(entry => { banner(entry.id).catch(() => {}); }); }
+            return value;
+        }, err => { release(); throw err; });
     }
     function addSource(value) {
         return mutate(() => {
@@ -358,7 +363,8 @@ function create(options) {
         const entry = catalog().entries.filter(v => v.id === id)[0];
         if (!entry || !entry.bannerUrl) { return Promise.resolve(null); }
         const source = read().sources.filter(v => v.id === entry.sourceId)[0];
-        const key = stores.hash(entry.bannerUrl + ':' + (entry.commit || source.refreshedAt || ''));
+        // Keyed by release, so a refresh that finds the same release keeps the saved banner.
+        const key = stores.hash(entry.bannerUrl + ':' + (entry.release && entry.release.id || entry.commit || source.refreshedAt || ''));
         const file = path.join(root, 'banners', key + '.png'); const missing = file + '.missing';
         if (fs.existsSync(file)) { return Promise.resolve(file); }
         if (fs.existsSync(missing)) { return Promise.resolve(null); }
