@@ -298,6 +298,7 @@ class Be {
             this._bootMark('jibo.init done');
             jibo.media.getUserMedia = constraints => require('./user-media')(jibo, window, constraints);
             jibo.media.getCameraStream = onData => require('./user-media').getCameraStream(jibo, onData);
+            jibo.media.takePhoto = require('./user-media').takePhoto(jibo, jibo.media.takePhoto.bind(jibo.media));
             window.Module = null;
             this.log.debug('loading log config');
             log_1.loadLogConfig(err => {

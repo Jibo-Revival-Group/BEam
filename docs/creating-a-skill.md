@@ -190,14 +190,31 @@ jibo.media.getUserMedia({ audio: true, video: true }).then(stream => {
 ```
 
 - Audio is the live microphone, in real time. Jibo keeps listening for "Hey Jibo" alongside it.
-- Video is Jibo's right camera, 640x360 at about 6–7 frames per second (measured through WebRTC), without lens correction. That is the most Chrome 53 on Jibo can push through a canvas while the face animates.
+- Video is Jibo's regular camera, 640x360 at about 6–7 frames per second (measured through WebRTC), without lens correction. That is the most Chrome 53 on Jibo can push through a canvas while the face animates.
+- Choose the camera with `video: { camera: 'wide' }`, `'regular'` (the default) or `'both'`. Jibo has two: the wide one, and the regular one, which sees the middle of the wide view about 1.5x closer. With `'both'` the stream has two video tracks, `getVideoTracks()[0]` wide and `[1]` regular, each at about half the frame rate (Jibo takes one photo at a time). Stop each track on its own or both together.
 - Ask for `audio` or `video` alone if you only need one.
 - Stop with `stream.getTracks().forEach(t => t.stop())`; the camera turns off when the video track stops.
 - Privacy mode refuses the camera, and turning it on ends a running video track.
 
+### Photos from either camera
+
+`jibo.media.takePhoto({ camera })` also takes `'wide'`, `'regular'` or `'both'`
+(as well as the SDK's `jibo.media.CameraID.LEFT` = wide and `RIGHT` = regular,
+the default). `'both'` takes the wide photo, then the regular one, and gives
+`{ wide, regular }`, each the usual `{ id, url }`. Callback and Promise styles
+both work, and the other photo options apply to both photos:
+
+```js
+jibo.media.takePhoto({ camera: 'both' }).then(photos => {
+    show(photos.wide.url);
+    show(photos.regular.url);
+});
+```
+
 ### Smooth 720p video for calls
 
-`jibo.media.getCameraStream(onData)` gives Jibo's camera at 1280x720, about 25
+`jibo.media.getCameraStream(onData)` gives Jibo's wide camera (the only one his
+hardware encoder streams) at 1280x720, about 25
 frames per second, straight from his hardware encoder as a VP8 WebM byte
 stream (about 1.5 Mbit/s). Jibo doesn't decode or re-encode it, so send the bytes
 over a data channel on the call and play them with MediaSource on the other

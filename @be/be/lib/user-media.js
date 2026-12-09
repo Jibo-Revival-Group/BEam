@@ -5,6 +5,9 @@
 // jibo.media.getCameraStream(onData): smooth 1280x720 VP8 WebM (~25 fps) straight from LPS's hardware encoder, with no
 // decode or re-encode on Jibo. Send the bytes over an RTCDataChannel and play them with MediaSource on the other end.
 // Privacy mode refuses the camera and ends running video.
+// Jibo has two cameras: "wide" (CameraID.LEFT) and "regular" (CameraID.RIGHT, the default, which sees the middle of
+// the wide view about 1.5x closer). getUserMedia({ video: { camera } }) and takePhoto({ camera }) take "wide",
+// "regular" or "both"; getCameraStream is the wide camera only (LPS's encoder always uses camera 0).
 const http = require('http');
 const net = require('net');
 
@@ -28,8 +31,17 @@ function request(jibo, method, path, body) {
     });
 }
 
-function photo(jibo) {
-    return jibo.media.takePhoto({ camera: jibo.media.CameraID.RIGHT, photoType: jibo.media.PhotoType.PREVIEW, store: false,
+// Camera name or CameraID -> list of CameraIDs (wide first for "both").
+function cameraIds(jibo, camera) {
+    const id = jibo.media.CameraID;
+    if (camera === undefined || camera === 'regular' || camera === id.RIGHT) { return [id.RIGHT]; }
+    if (camera === 'wide' || camera === id.LEFT) { return [id.LEFT]; }
+    if (camera === 'both') { return [id.LEFT, id.RIGHT]; }
+    throw new TypeError('camera must be "wide", "regular" or "both"');
+}
+
+function photo(jibo, camera) {
+    return jibo.media.takePhoto({ camera: camera, photoType: jibo.media.PhotoType.PREVIEW, store: false,
         undistort: false, flip: false, colorCorrection: false })
         .then(result => request(jibo, 'GET', '/media/photo?id=' + encodeURIComponent(result.id)))
         .then(bytes => { if (bytes[0] !== 0xff || bytes[1] !== 0xd8) { throw new Error('Camera frame unavailable'); } return bytes; });
@@ -50,26 +62,51 @@ function getUserMedia(jibo, win, constraints) {
     const want = constraints || {};
     if (!want.audio && !want.video) { return Promise.reject(new TypeError('Request audio, video or both')); }
     if (want.video && isPrivate(jibo)) { return Promise.reject(new Error('Privacy mode is on')); }
+    let cameras;
+    try { cameras = want.video ? cameraIds(jibo, want.video.camera) : []; } catch (error) { return Promise.reject(error); }
     const mic = want.audio ? win.navigator.mediaDevices.getUserMedia({ audio: true }) : Promise.resolve(null);
     return mic.then(audio => {
         if (!want.video) { return audio; }
-        const canvas = win.document.createElement('canvas');
-        canvas.width = WIDTH; canvas.height = HEIGHT;
-        // Chrome 53 emits captureStream frames only from a canvas in the page.
-        canvas.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0.01;pointer-events:none';
-        win.document.body.appendChild(canvas);
-        const stream = canvas.captureStream(15);
+        // One hidden canvas and video track per camera; with "both" the stream's video tracks are [wide, regular].
+        // LPS takes one photo at a time, so each camera gets about half the frame rate.
+        let stream = null;
+        cameras.forEach(camera => {
+            const canvas = win.document.createElement('canvas');
+            canvas.width = WIDTH; canvas.height = HEIGHT;
+            // Chrome 53 emits captureStream frames only from a canvas in the page.
+            canvas.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0.01;pointer-events:none';
+            win.document.body.appendChild(canvas);
+            const own = canvas.captureStream(15);
+            const video = own.getVideoTracks()[0];
+            if (stream) { stream.addTrack(video); } else { stream = own; }
+            const next = () => {
+                if (isPrivate(jibo)) { video.stop(); }
+                if (video.readyState !== 'live') { canvas.remove(); return; }
+                // Decode/draw overlaps the next capture: sequential draws cut ~13 fps to ~5.
+                photo(jibo, camera).then(bytes => { draw(win, canvas, bytes).catch(() => {}); next(); }, () => setTimeout(next, 500));
+            };
+            next();
+        });
         if (audio) { audio.getAudioTracks().forEach(track => stream.addTrack(track)); }
-        const video = stream.getVideoTracks()[0];
-        const next = () => {
-            if (isPrivate(jibo)) { video.stop(); }
-            if (video.readyState !== 'live') { canvas.remove(); return; }
-            // Decode/draw overlaps the next capture: sequential draws cut ~13 fps to ~5.
-            photo(jibo).then(bytes => { draw(win, canvas, bytes).catch(() => {}); next(); }, () => setTimeout(next, 500));
-        };
-        next();
         return stream;
     });
+}
+
+// Wraps the SDK's jibo.media.takePhoto(params, callback) so params.camera can also be "wide", "regular" or "both".
+// "both" takes the wide photo, then the regular one, and gives { wide, regular } (each the SDK's { id, url }).
+// Anything else goes to the SDK unchanged, so callback and Promise use both keep working.
+function takePhoto(jibo, original) {
+    return function (params, callback) {
+        if (typeof params === 'function') { callback = params; params = {}; }
+        const camera = params && params.camera;
+        if (typeof camera !== 'string') { return original(params, callback); }
+        let ids;
+        try { ids = cameraIds(jibo, camera); } catch (error) { if (callback) { callback(error); return; } return Promise.reject(error); }
+        const one = id => new Promise((resolve, reject) => original(Object.assign({}, params, { camera: id }), (error, data) => error ? reject(error) : resolve(data)));
+        const result = camera === 'both' ? one(ids[0]).then(wide => one(ids[1]).then(regular => ({ wide: wide, regular: regular }))) : one(ids[0]);
+        if (!callback) { return result; }
+        result.then(data => callback(null, data), callback);
+    };
 }
 
 // Resolves { mimeType, stop } once LPS's encoder is connected; onData(Buffer) then receives the WebM byte stream in
@@ -107,3 +144,4 @@ getCameraStream.PORT = 5000; // hard-coded in LPS's StreamingStartHandler; AirPl
 
 module.exports = getUserMedia;
 module.exports.getCameraStream = getCameraStream;
+module.exports.takePhoto = takePhoto;

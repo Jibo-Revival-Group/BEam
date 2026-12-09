@@ -18,7 +18,7 @@ function track(kind) { return { kind: kind, readyState: 'live', stop() { this.re
 function fixture(port) {
     const drawn = [], photos = [], attached = [];
     const jibo = { records: [{ name: 'media', host: '0.0.0.0', port: port }], privacyController: { enabled: false },
-        media: { CameraID: { RIGHT: 1 }, PhotoType: { PREVIEW: 1 },
+        media: { CameraID: { LEFT: 0, RIGHT: 1 }, PhotoType: { PREVIEW: 1 },
             takePhoto(options) { photos.push(options); return Promise.resolve({ id: 'p' + photos.length }); } } };
     const mic = { getAudioTracks: () => [track('audio')] };
     const win = {
@@ -58,6 +58,42 @@ server.listen(0, '127.0.0.1', () => {
         assert.strictEqual(f.attached.length, 1, 'Chrome 53 needs the canvas in the page to emit frames');
         await wait(30); f.jibo.privacyController.enabled = true; await wait(60);
         assert.strictEqual(live.getVideoTracks()[0].readyState, 'ended', 'Privacy mode ends a running camera');
+
+        // Choosing a camera: "wide" (LEFT), "regular" (RIGHT, the default) or "both" (one video track each).
+        f = fixture(port);
+        const wide = await getUserMedia(f.jibo, f.win, { video: { camera: 'wide' } });
+        await wait(40);
+        assert(f.photos.length > 0 && f.photos.every(p => p.camera === 0), 'Wide uses the LEFT camera');
+        wide.getVideoTracks()[0].stop(); await wait(30);
+        f = fixture(port);
+        const both = await getUserMedia(f.jibo, f.win, { audio: true, video: { camera: 'both' } });
+        assert.deepStrictEqual(both.tracks.map(t => t.kind), ['video', 'video', 'audio'], 'Both: [wide, regular] video tracks + mic');
+        await wait(60);
+        assert(f.photos.some(p => p.camera === 0) && f.photos.some(p => p.camera === 1), 'Both cameras keep taking frames');
+        assert.strictEqual(f.attached.length, 2, 'One hidden canvas per camera');
+        both.getVideoTracks()[0].stop(); await wait(30);
+        const n = f.photos.length; await wait(60);
+        assert(f.photos.slice(n).every(p => p.camera === 1), 'Stopping the wide track leaves the regular one running');
+        both.getVideoTracks()[1].stop(); await wait(30);
+        assert.strictEqual(f.attached.length, 0);
+        await assert.rejects(getUserMedia(f.jibo, f.win, { video: { camera: 'back' } }), /wide", "regular" or "both"/);
+
+        // takePhoto wrapper: camera names, "both", callback and Promise forms, numbers passed through untouched.
+        const calls = [];
+        const sdk = (params, cb) => { calls.push(params); setImmediate(() => cb(null, { id: 'id' + params.camera, url: 'u' + params.camera })); };
+        const take = getUserMedia.takePhoto(f.jibo, sdk);
+        assert.deepStrictEqual(await take({ camera: 'both', photoType: 7 }), { wide: { id: 'id0', url: 'u0' }, regular: { id: 'id1', url: 'u1' } });
+        assert.deepStrictEqual(calls, [{ camera: 0, photoType: 7 }, { camera: 1, photoType: 7 }], 'Wide first, then regular, other params kept');
+        assert.deepStrictEqual(await new Promise(r => take({ camera: 'wide' }, (e, d) => r(d))), { id: 'id0', url: 'u0' });
+        let passed = null;
+        const raw = getUserMedia.takePhoto(f.jibo, (params, cb) => { passed = [params, cb]; return 'sdk-result'; });
+        assert.strictEqual(raw({ camera: 1 }), 'sdk-result', 'CameraID numbers go to the SDK unchanged');
+        assert.deepStrictEqual(passed, [{ camera: 1 }, undefined]);
+        const plain = () => {};
+        raw(plain); assert.deepStrictEqual(passed, [{}, plain], 'takePhoto(callback) still works (as the SDK reads it)');
+        await assert.rejects(take({ camera: 'side' }), /wide", "regular" or "both"/);
+        const failing = getUserMedia.takePhoto(f.jibo, (params, cb) => setImmediate(() => cb(new Error('LPS busy'))));
+        assert.strictEqual(await new Promise(r => failing({ camera: 'both' }, e => r(e && e.message))), 'LPS busy');
 
         // getCameraStream: LPS's hardware WebM, passed through untouched.
         const sockets = [];
