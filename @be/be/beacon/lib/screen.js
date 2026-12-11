@@ -381,7 +381,7 @@ function sendElectronPointer (phase, x, y) {
     return true;
 }
 
-function dispatchMouse (target, type, x, y) {
+function dispatchMouse (target, type, x, y, movementX, movementY) {
     if (!target || typeof document === 'undefined') { return; }
     let evt;
     if (typeof MouseEvent === 'function') {
@@ -396,6 +396,8 @@ function dispatchMouse (target, type, x, y) {
                 screenY: y,
                 button: 0,
                 buttons: type === 'mouseup' ? 0 : 1,
+                movementX: movementX || 0,
+                movementY: movementY || 0,
                 detail: type === 'click' ? 1 : 0
             });
         } catch (err) {
@@ -458,11 +460,20 @@ function dispatchDomPointer (phase, x, y) {
     return true;
 }
 
+let lastPoint = null;
+
 function pointer (phase, x, y) {
     const px = clamp(x, 0, WIDTH - 1);
     const py = clamp(y, 0, HEIGHT - 1);
     if (phase !== 'down' && phase !== 'up' && phase !== 'move') {
         throw fail('Pointer phase must be down, move, or up', 400);
+    }
+    const last = lastPoint || { x: px, y: py };
+    lastPoint = { x: px, y: py };
+    if (phase === 'move' && typeof document !== 'undefined' && typeof MouseEvent === 'function') {
+        // Jibo's lists scroll by the event's movementX, which Electron's synthetic mouse moves leave at 0.
+        dispatchMouse(targetAt(px, py), 'mousemove', px, py, px - last.x, py - last.y);
+        return { ok: true, method: 'dom', x: px, y: py, phase: phase };
     }
     if (sendElectronPointer(phase, px, py)) {
         return { ok: true, method: 'electron', x: px, y: py, phase: phase };
