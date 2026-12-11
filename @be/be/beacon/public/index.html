@@ -103,8 +103,8 @@
             <button class="store-switch-tab" type="button" role="radio" data-value="fahrenheit" aria-checked="true">Fahrenheit (&deg;F)</button>
             <button class="store-switch-tab" type="button" role="radio" data-value="celsius" aria-checked="false">Celsius (&deg;C)</button>
         </div>
-        <div class="form-row form-row-centered">
-            <button class="btn btn-primary btn-cta" data-action="save-units">Save</button>
+        <div class="form-row">
+            <button class="btn btn-primary" data-action="save-units">Save</button>
         </div>
     </div>
     <div id="reports-person-settings"></div>
@@ -178,7 +178,7 @@
         <p class="hint" id="agent-free-hint" hidden></p>
         <div class="form-row"><label for="agent-nickname">Nickname</label><input id="agent-nickname" maxlength="30" placeholder="For example, Jeebs"></div>
         <p class="hint">The nickname is what the AI knows to call Jibo in conversation. It doesn’t change the wake word: you still start with “Hey Jibo”.</p>
-        <div class="form-row"><label><input id="agent-memory" type="checkbox">Memory</label></div>
+        <label class="unit-choice"><input id="agent-memory" type="checkbox"><span>Memory</span></label>
         <p class="hint">With memory on, Jibo remembers things from your conversations and can use them later. Turning it off keeps what he remembers but stops him using it.</p>
         <div class="form-row"><button class="btn btn-primary" type="submit">Save</button></div>
         <p class="hint" id="agent-status" role="status" aria-live="polite"></p>
@@ -195,9 +195,9 @@
         <p class="hint" id="jibosync-status" role="status" aria-live="polite"></p>
     </div>
     <p class="section-header">Services</p>
-    <div class="card"><p>See every service running on Jibo and open their built-in developer pages in one console.</p><a class="btn btn-primary" href="/services.html">Open Services</a></div>
+    <div class="card"><p class="hint">See every service running on Jibo and open their built-in developer pages in one console.</p><a class="btn btn-primary" href="/services.html">Open Services</a></div>
     <p class="section-header">Main Menu</p>
-    <div class="card"><p>Arrange skills and customize folders on Jibo’s main menu.</p><a class="btn btn-primary" href="#menu">Edit Main Menu</a></div>
+    <div class="card"><p class="hint">Arrange skills and customize folders on Jibo’s main menu.</p><a class="btn btn-primary" href="#menu">Edit Main Menu</a></div>
     <!-- Hidden for now (Zane, 3.2.0-r2): the setting still works through /api/language. -->
     <p class="section-header" id="language-header" hidden>Language</p>
     <div class="setting-block" id="language-block" hidden>
@@ -213,8 +213,8 @@
     <div class="setting-block">
         <p class="hint">When Jibo wakes up from overnight sleep. Between 2:00 AM and 11:00 AM.</p>
         <div class="form-row"><label for="wake-time">Wake-up time</label><input id="wake-time" type="time" min="02:00" max="11:00" step="300" required></div>
-        <div class="form-row form-row-centered">
-            <button class="btn btn-primary btn-cta" data-action="save-wake-time">Save</button>
+        <div class="form-row">
+            <button class="btn btn-primary" data-action="save-wake-time">Save</button>
         </div>
     </div>
     <p class="section-header">Bluetooth</p>
@@ -255,7 +255,7 @@
         <div class="form-row">
             <input id="beacon-password" type="password" autocomplete="new-password" minlength="4" maxlength="128" placeholder="New password" aria-label="New password">
             <button class="btn" type="button" id="beacon-password-save">Set password</button>
-            <button class="btn btn-flat" type="button" id="beacon-password-off" hidden>Turn off</button>
+            <button class="btn" type="button" id="beacon-password-off" hidden>Turn off</button>
         </div>
         <p class="hint">Each phone or computer asks for it once, then stays logged in for 30 days. Forgot it? On Jibo, open Settings &rsaquo; About and swipe up, up, down, down, left, right, left, right, then tap three times to turn the password off.</p>
         <p class="hint" id="beacon-password-status" role="status"></p>

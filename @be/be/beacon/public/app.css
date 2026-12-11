@@ -682,7 +682,7 @@ details.advanced[open] > summary::after { transform: rotate(-90deg); }
 .store-topbar h2 { margin: 0 16px 0 0; font-size: 28px; }
 .store-topbar-actions { display: flex; align-items: center; }
 .store-switch { position: relative; display: flex; width: 244px; overflow: hidden; border: 1px solid var(--line); border-radius: 28px; background: var(--bg-card); }
-.settings-switch { width: 330px; max-width: 100%; margin: 12px auto; }
+.settings-switch { width: 330px; max-width: 100%; margin: 12px 0; }
 #store-switch .store-switch-tab[hidden] { display: none; }
 #store-switch:has(#store-tab-voices:not([hidden])) { width: 330px; max-width: 100%; }
 #store-switch:has(#store-tab-voices:not([hidden])) .store-switch-tab { width: auto; flex: 1 1 0; padding-left: 8px; padding-right: 8px; }
@@ -837,7 +837,7 @@ details.advanced[open] > summary::after { transform: rotate(-90deg); }
 .form-row {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
+    align-items: center;
     margin-top: 8px;
 }
 .form-row > * { margin: 0 10px 0 0; }
@@ -1195,7 +1195,7 @@ details.advanced[open] > summary::after { transform: rotate(-90deg); }
 .setting-block > .hint:last-child { padding-bottom: 0; }
 #panel-etc > .setting-row { margin-bottom: 0; border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0; }
 #panel-etc > .setting-row + .setting-block { border-top: 0; border-radius: 0 0 var(--radius) var(--radius); padding-top: 4px; }
-.settings-switch { margin: 8px auto 16px; }
+.settings-switch { margin: 8px 0 16px; }
 .store-switch-tab { min-height: 44px; }
 .form-row-centered > * { margin: 0; }
 input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select { min-height: 44px; border-radius: var(--radius-input); }
@@ -1320,3 +1320,6 @@ a.details-developer-name:hover { text-decoration: underline; }
 .skill-settings-fields .skill-setting { flex-wrap: wrap; gap: 8px; }
 .skill-settings-preview { max-width: 100%; max-height: 160px; display: block; }
 .skill-settings-fields audio.skill-settings-preview { width: 100%; }
+
+/* The hidden attribute always wins over a class that sets display (e.g. .btn). */
+[hidden] { display: none !important; }
