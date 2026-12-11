@@ -142,9 +142,9 @@ const routes = {
     // Set or change (the gate already asked for the current password), or turn off with { password: null }.
     'POST /api/password': guard((req, res) => u.readJson(req, 4096).then(body => {
         if (body && body.password === null) { password.clear(); res.setHeader('Set-Cookie', password.cookie(null)); return u.sendJson(res, 200, { enabled: false }); }
-        return password.set(body && body.password).then(id => { res.setHeader('Set-Cookie', password.cookie(id)); u.sendJson(res, 200, { enabled: true }); });
+        return password.set(body && body.password, req).then(id => { res.setHeader('Set-Cookie', password.cookie(id)); u.sendJson(res, 200, { enabled: true }); });
     })),
-    'POST /api/login': guard((req, res) => u.readJson(req, 4096).then(body => password.login(body && body.password).then(id => {
+    'POST /api/login': guard((req, res) => u.readJson(req, 4096).then(body => password.login(body && body.password, req, !(body && body.remember === false)).then(id => {
         res.setHeader('Set-Cookie', password.cookie(id, !(body && body.remember === false)));
         u.sendJson(res, 200, { ok: true });
     }))),
@@ -579,10 +579,17 @@ function crossSite (req) {
 
 // What answers without a BEacon password: robot discovery (BEep, BEetle), the login itself, JiboSync's
 // robot-to-robot calls (lanOnly, checked by cluster id) and Jibo's own skills on this robot.
-const OPEN = ['GET /api/status', 'GET /api/password', 'POST /api/login', 'GET /api/jibosync/info', 'GET /api/jibosync/person',
+// Home Assistant pairing still needs a Yes on Jibo's screen, and setup only reports the robot's name.
+const OPEN = ['GET /api/status', 'GET /api/password', 'POST /api/login', 'GET /api/setup', 'POST /api/homeassistant/pair', 'GET /api/jibosync/info', 'GET /api/jibosync/person',
     'POST /api/jibosync/join', 'POST /api/jibosync/leave'];
 function loopback (req) { return /^(127\.|::1$|::ffff:127\.)/.test((req.socket && req.socket.remoteAddress) || ''); }
-function allowed (req, key) { return OPEN.indexOf(key) !== -1 || loopback(req) || !password.enabled() || password.check(req); }
+// Home Assistant's own routes accept its pairing secret instead of the BEacon password.
+const HOME_ASSISTANT = /^(GET|POST) \/api\/(camera-stream\/|telemetry$|activity$|sleep$)/;
+function homeAssistant (req, key) {
+    if (!HOME_ASSISTANT.test(key)) { return false; }
+    try { cameraStream.authenticate(req); return true; } catch (err) { return false; }
+}
+function allowed (req, key) { return OPEN.indexOf(key) !== -1 || loopback(req) || !password.enabled() || password.check(req) || homeAssistant(req, key); }
 
 function requestHandler (req, res) {
     // Hand-rolled rather than url.parse(): this also has to run on the

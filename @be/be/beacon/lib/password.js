@@ -47,10 +47,25 @@ function token(req) {
     return match ? match[1] : null;
 }
 
-/** True when this browser has a session that hasn't expired. */
+// shortcut: trusts a device by its IP address, so anything else sharing that IP (e.g. behind one NAT) is let in too; upgrade by having BEep send its own token.
+function address(req) { return String((req && req.socket && req.socket.remoteAddress) || '').replace(/^::ffff:/, ''); }
+
+/** True when this browser has a session that hasn't expired, or the request comes from a device
+ *  (IP address) that logged in with "Remember me": BEep's own requests (phone battery, photos,
+ *  calendars) don't share its web view's cookie. */
 function check(req) {
-    const data = read(), id = token(req);
-    return !!(data && id && data.sessions && data.sessions[id] > Date.now());
+    const data = read(), id = token(req), now = Date.now();
+    if (!data) { return false; }
+    if (id && data.sessions && data.sessions[id] > now) { return true; }
+    const ip = address(req);
+    return !!(ip && data.devices && data.devices[ip] > now);
+}
+
+function rememberDevice(data, ip) {
+    const now = Date.now(), devices = {};
+    Object.keys(data.devices || {}).forEach(key => { if (data.devices[key] > now) { devices[key] = data.devices[key]; } });
+    if (ip) { devices[ip] = now + SESSION_MS; }
+    data.devices = devices;
 }
 
 function newSession(data) {
@@ -62,21 +77,22 @@ function newSession(data) {
 }
 
 /** Turns the password on or changes it; every other browser has to log in again. Resolves this browser's session. */
-function set(password) {
+function set(password, req) {
     if (typeof password !== 'string' || password.length < MIN_LENGTH || password.length > MAX_LENGTH) {
         return Promise.reject(fail('The password needs ' + MIN_LENGTH + ' to ' + MAX_LENGTH + ' characters.', 400));
     }
     const salt = crypto.randomBytes(16).toString('hex');
     return hash(password, salt).then(key => {
-        const data = { salt: salt, hash: key, sessions: {} };
+        const data = { salt: salt, hash: key, sessions: {}, devices: {} };
         const id = newSession(data);
+        rememberDevice(data, address(req));
         write(data);
         return id;
     });
 }
 
-/** Checks the password and resolves a new 30-day session. */
-function login(password) {
+/** Checks the password and resolves a new 30-day session (and remembers the device unless remember is false). */
+function login(password, req, remember) {
     const data = read();
     if (!data) { return Promise.reject(fail('BEacon has no password.', 400)); }
     if (typeof password !== 'string') { return Promise.reject(fail('Wrong password.', 401)); }
@@ -86,6 +102,7 @@ function login(password) {
         const fresh = read(); // re-read: another browser may have logged in, or the password changed, while hashing
         if (!fresh || fresh.hash !== data.hash) { throw fail('The password just changed. Try again.', 409); }
         const id = newSession(fresh);
+        if (remember !== false) { rememberDevice(fresh, address(req)); }
         write(fresh);
         return id;
     });
@@ -93,7 +110,10 @@ function login(password) {
 
 function logout(req) {
     const data = read(), id = token(req);
-    if (data && id && data.sessions && data.sessions[id]) { delete data.sessions[id]; write(data); }
+    if (!data) { return; }
+    if (id && data.sessions) { delete data.sessions[id]; }
+    if (data.devices) { delete data.devices[address(req)]; }
+    write(data);
 }
 
 function clear() {

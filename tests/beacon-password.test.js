@@ -1,6 +1,8 @@
 'use strict';
 // BEacon password: off by default; when set, pages show the login form, the API answers 401 until login,
-// a 30-day HttpOnly cookie lets the browser in, and discovery, JiboSync and Jibo's own skills (loopback) stay open.
+// a 30-day HttpOnly cookie lets the browser in (and, with Remember me, that device's cookie-less requests: BEep's own),
+// discovery, JiboSync, Home Assistant setup/pairing and Jibo's own skills (loopback) stay open, and Home Assistant's
+// own routes take its pairing secret.
 // Settings › About's secret code turns it off.
 var assert = require('assert');
 var fs = require('fs');
@@ -12,18 +14,21 @@ process.env.TMPDIR = fs.mkdtempSync(path.join(os.tmpdir(), 'beacon-pw-'));
 var password = require('../@be/be/beacon/lib/password');
 var code = require('../@be/be/skills/settings/beacon-password-code');
 var server = require('../@be/be/beacon/server').create();
+// A paired Home Assistant (its pairing secret is what it sends as a Bearer token).
+require('../@be/be/beacon/lib/homeassistant').readConfig = function () { return { password: 'ha-pairing-secret-123' }; };
 
 // Requests must come from a LAN address: loopback is Jibo's own skills, which never need the password.
 var lan = [].concat.apply([], Object.keys(os.networkInterfaces()).map(function (n) { return os.networkInterfaces()[n]; }))
     .filter(function (a) { return a.family === 'IPv4' && !a.internal; })[0];
 if (!lan) { console.log('SKIP no LAN address to test from'); process.exit(0); }
 
-function send(method, pathname, body, cookie, host) {
+function send(method, pathname, body, cookie, host, extra) {
     return new Promise(function (resolve, reject) {
         var data = body === undefined ? null : JSON.stringify(body);
         var headers = {};
         if (data) { headers['Content-Type'] = 'application/json'; }
         if (cookie) { headers.Cookie = cookie; }
+        Object.keys(extra || {}).forEach(function (k) { headers[k] = extra[k]; });
         var req = http.request({ host: host || lan.address, port: server.address().port, path: pathname, method: method, headers: headers }, function (res) {
             var chunks = [];
             res.on('data', function (c) { chunks.push(c); });
@@ -47,21 +52,31 @@ server.listen(0, '0.0.0.0', function () {
             assert(/Max-Age=2592000; Path=\/; HttpOnly/.test(res.headers['set-cookie'][0]), 'month-long HttpOnly cookie');
             assert(!/hunter22/.test(fs.readFileSync(path.join(process.env.TMPDIR, 'beam-beacon', 'beacon-password.json'), 'utf8')), 'only a hash is saved');
             cookie = sessionOf(res);
-            return send('GET', '/api/menu');
+            return send('GET', '/api/menu', undefined, cookie);
         })
-        .then(function (res) { assert.strictEqual(res.statusCode, 401, 'API locked'); return send('GET', '/'); })
+        .then(function (res) { assert.strictEqual(res.statusCode, 200, 'the browser that set it stays in'); return send('GET', '/api/phone-battery'); })
+        .then(function (res) {
+            assert.notStrictEqual(res.statusCode, 401, "that device's cookie-less requests (BEep's own) are let in");
+            return send('POST', '/api/logout', {}, cookie);
+        })
+        .then(function (res) { assert.strictEqual(res.statusCode, 200); return send('GET', '/api/menu'); })
+        .then(function (res) { assert.strictEqual(res.statusCode, 401, 'API locked once that device signs out'); return send('GET', '/'); })
         .then(function (res) { assert(/id="login"/.test(res.text), 'page shows the login form'); return send('GET', '/app.css'); })
         .then(function (res) { assert.strictEqual(res.statusCode, 200, 'styles load for the form'); return send('GET', '/api/status'); })
         .then(function (res) { assert.strictEqual(res.statusCode, 200, 'discovery stays open'); return send('GET', '/api/menu', undefined, undefined, '127.0.0.1'); })
-        .then(function (res) { assert.strictEqual(res.statusCode, 200, "Jibo's own skills (loopback) stay open"); return send('GET', '/api/menu', undefined, cookie); })
-        .then(function (res) { assert.strictEqual(res.statusCode, 200, 'the browser that set it stays in'); return send('POST', '/api/login', { password: 'nope' }); })
+        .then(function (res) { assert.strictEqual(res.statusCode, 200, "Jibo's own skills (loopback) stay open"); return send('GET', '/api/setup'); })
+        .then(function (res) { assert.strictEqual(res.statusCode, 200, "Home Assistant's setup check stays open"); return send('GET', '/api/telemetry'); })
+        .then(function (res) { assert.strictEqual(res.statusCode, 401, 'Home Assistant routes need its pairing secret'); return send('GET', '/api/telemetry', undefined, undefined, undefined, { Authorization: 'Bearer ha-pairing-secret-123' }); })
+        .then(function (res) { assert.notStrictEqual(res.statusCode, 401, "Home Assistant's pairing secret works with a BEacon password on"); return send('GET', '/api/menu', undefined, undefined, undefined, { Authorization: 'Bearer ha-pairing-secret-123' }); })
+        .then(function (res) { assert.strictEqual(res.statusCode, 401, 'but only for its own routes'); return send('POST', '/api/login', { password: 'nope' }); })
         .then(function (res) { assert.strictEqual(res.statusCode, 401, 'wrong password'); return send('POST', '/api/login', { password: 'hunter22', remember: false }); })
         .then(function (res) {
             assert.strictEqual(res.statusCode, 200);
             assert(!/Max-Age/.test(res.headers['set-cookie'][0]), 'Remember me off: the cookie ends with the browser session');
             return send('GET', '/api/menu', undefined, sessionOf(res));
         })
-        .then(function (res) { assert.strictEqual(res.statusCode, 200, 'a not-remembered login still works'); return send('POST', '/api/login', { password: 'hunter22' }); })
+        .then(function (res) { assert.strictEqual(res.statusCode, 200, 'a not-remembered login still works'); return send('GET', '/api/menu'); })
+        .then(function (res) { assert.strictEqual(res.statusCode, 401, 'and does not remember the device'); return send('POST', '/api/login', { password: 'hunter22' }); })
         .then(function (res) {
             assert.strictEqual(res.statusCode, 200);
             assert(/Max-Age=2592000/.test(res.headers['set-cookie'][0]), 'remembered by default for 30 days');
@@ -71,7 +86,8 @@ server.listen(0, '0.0.0.0', function () {
                 return send('POST', '/api/password', { password: 'changed1' }, other);
             });
         })
-        .then(function (res) { assert.strictEqual(res.statusCode, 200); return send('GET', '/api/menu', undefined, cookie); })
+        .then(function (res) { assert.strictEqual(res.statusCode, 200); return send('POST', '/api/logout', {}, sessionOf(res)); })
+        .then(function () { return send('GET', '/api/menu', undefined, cookie); })
         .then(function (res) {
             assert.strictEqual(res.statusCode, 401, 'changing the password logs other browsers out');
             // Settings › About: the code, entered with slow taps in between, turns it off.
