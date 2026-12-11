@@ -36,6 +36,9 @@ first.then((buf) => {
         assert(buf.length > 0 && draws === 2, 'a still face is still captured');
         assert(Date.now() - t < 1000, 'without renders the capture does not hang');
     });
+}).then(() => screen.input({ type: 'swipe', direction: 'left', drag: false })).then((r) => {
+    // The Screen tab already streamed the finger's drag, so this must not send a second (pointer) drag.
+    assert.deepStrictEqual(r, { ok: true, gesture: 'swipeleft', direction: 'left' });
 }).then(() => {
     console.log('beacon screen capture ok');
 }).catch((err) => { console.error(err); process.exit(1); });

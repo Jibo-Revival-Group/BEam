@@ -32,17 +32,18 @@
 
 <section class="panel" id="panel-screen">
     <p class="hint" id="screen-hint">
-        Watch Jibo&rsquo;s face here. Tap or drag the picture to touch the screen.
+        Watch Jibo&rsquo;s face here. Tap, drag or swipe the picture to use his screen.
     </p>
     <div class="screen-frame" id="screen-frame">
         <div class="screen-stage" id="screen-stage">
             <img id="screen-view" alt="Jibo's screen" draggable="false">
             <div class="screen-hit" id="screen-hit" hidden></div>
+            <button class="btn screen-exit" type="button" data-action="screen-fullscreen">Exit full screen</button>
             <div class="screen-placeholder" id="screen-placeholder">Connecting to Jibo&rsquo;s screen&hellip;</div>
         </div>
     </div>
     <div class="screen-controls">
-        <button class="btn btn-primary" data-action="screen-swipe-down">Swipe down</button>
+        <button class="btn btn-primary" data-action="screen-fullscreen">Full screen</button>
         <button class="btn" data-action="screen-refresh">Refresh</button>
     </div>
 </section>

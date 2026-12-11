@@ -1019,7 +1019,7 @@
         if (hint) {
             hint.textContent = isError
                 ? text
-                : 'Watch Jibo\u2019s face here. Tap or drag the picture to touch the screen.';
+                : 'Watch Jibo\u2019s face here. Tap, drag or swipe the picture to use his screen.';
         }
         $('#screen-stage').classList.toggle('is-down', !!isError);
     }
@@ -1132,6 +1132,13 @@
     }
 
     function sendScreenInput (body) {
+        // One request at a time: parallel fetches can reach Jibo out of order (an "up" before its "down").
+        var send = (state.screen.chain || Promise.resolve()).catch(function () {}).then(function () { return postScreenInput(body); });
+        state.screen.chain = send;
+        return send;
+    }
+
+    function postScreenInput (body) {
         return fetch('/api/screen/input', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -1222,12 +1229,15 @@
         queueScreenPointer('up', point.x, point.y);
         var dir = flickDirection(start, point);
         if (dir) {
-            sendScreenInput({ type: 'swipe', direction: dir }).catch(function () {});
+            sendScreenInput({ type: 'swipe', direction: dir, drag: false }).catch(function () {});  // the drag itself was already sent
         }
     }
 
     function bindScreenInput () {
         var hit = $('#screen-hit');
+        document.addEventListener('fullscreenchange', function () {
+            if (!document.fullscreenElement) { $('#screen-frame').classList.remove('is-full'); }
+        });
         hit.addEventListener('mousedown', onScreenPointerDown);
         hit.addEventListener('mousemove', onScreenPointerMove);
         hit.addEventListener('mouseup', onScreenPointerUp);
@@ -1380,9 +1390,13 @@
     var actions = {
         'refresh-status': loadStatus,
         'screen-refresh': loadScreen,
-        'screen-swipe-down': function () {
-            return sendScreenInput({ type: 'swipe', direction: 'down' })
-                .then(function () { toast('Swipe down sent.', 'ok'); });
+        'screen-fullscreen': function () {
+            var frame = $('#screen-frame');
+            var on = !frame.classList.contains('is-full');
+            frame.classList.toggle('is-full', on);
+            // Phones without the Fullscreen API (iPhone) still get the page-filling layout from the class.
+            if (on && frame.requestFullscreen) { frame.requestFullscreen().catch(function () {}); }
+            if (!on && document.fullscreenElement) { document.exitFullscreen().catch(function () {}); }
         },
         'refresh-photos': loadPhotos,
         'refresh-people': loadPeople,

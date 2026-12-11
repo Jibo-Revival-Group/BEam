@@ -511,7 +511,7 @@ function tap (x, y) {
     });
 }
 
-function swipe (direction) {
+function swipe (direction, drag) {
     const dir = String(direction || '').toLowerCase();
     const names = {
         down: 'swipedown',
@@ -524,6 +524,8 @@ function swipe (direction) {
 
     emitScreenGesture(name);
     spoofHammer(name, WIDTH / 2, HEIGHT / 2);
+    // BEacon's Screen tab already streamed the finger's drag; a second, synthetic drag would act twice.
+    if (drag === false) { return { ok: true, gesture: name, direction: dir }; }
 
     const midX = WIDTH / 2;
     const midY = HEIGHT / 2;
@@ -576,7 +578,7 @@ function input (body) {
             return tap(payload.x, payload.y);
         }
         if (type === 'swipe') {
-            return swipe(payload.direction || payload.dir);
+            return swipe(payload.direction || payload.dir, payload.drag);
         }
         if (type === 'down' || type === 'up' || type === 'move') {
             return pointer(type, payload.x, payload.y);
