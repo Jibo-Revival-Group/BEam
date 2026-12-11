@@ -1317,7 +1317,8 @@ a.details-developer-name:hover { text-decoration: underline; }
 .memory-list { list-style: none; padding: 0; margin: 0; }
 .memory-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid rgba(127,127,127,.25); }
 .memory-list li span { overflow-wrap: anywhere; }
-.skill-settings-fields .skill-setting { flex-wrap: wrap; gap: 12px; }
+.skill-settings-fields .skill-setting { flex-wrap: wrap; gap: 8px 12px; }
+.skill-settings-fields .skill-setting + .skill-setting { margin-top: 24px; }
 .skill-settings-preview { max-width: 100%; max-height: 160px; display: block; }
 .skill-settings-fields audio.skill-settings-preview { width: 100%; }
 
@@ -1383,3 +1384,6 @@ a.details-developer-name:hover { text-decoration: underline; }
     + :is(.btn, .form-row, .unit-choice, .unit-choices, input, select, textarea, label, details, .store-switch) { margin-top: 12px; }
 details.advanced { margin-top: 16px; }
 @media (max-width: 480px) { .toolbar-logo { height: 32px; margin-right: 8px; } .toolbar-title { font-size: 18px; } }
+/* Description text right under a control (a checkbox pill, row or button) gets the same 12px. */
+:is(.setting-block, .card, .modal-box, #login) > :not(.hint):not(.section-header) + .hint { padding-top: 12px; }
+#agent-endpoint-hint, #agent-free-hint { padding-top: 12px; }
