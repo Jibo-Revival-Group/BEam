@@ -86,6 +86,8 @@
             return res.text().then(function (text) {
                 var data = null;
                 try { data = text ? JSON.parse(text) : null; } catch (err) { data = { error: text }; }
+                // Session expired or the password changed: the page reload shows the login form.
+                if (res.status === 401 && path !== '/api/login') { location.reload(); }
                 if (!res.ok) {
                     var message = (data && data.error) || ('Request failed (' + res.status + ')');
                     var error = new Error(message);
@@ -349,7 +351,7 @@
     }
 
     function loadEtc () {
-        return Promise.all([loadCameraStreamSetting(), loadAutoUpdate(), loadJiboSync(), loadLanguage(), loadWakeTime(), loadAdvancedSecurity(), loadBluetoothChime(), window.BEaconAgent ? window.BEaconAgent.load() : Promise.resolve()]);
+        return Promise.all([loadCameraStreamSetting(), loadAutoUpdate(), loadJiboSync(), loadLanguage(), loadWakeTime(), loadAdvancedSecurity(), loadBeaconPassword(), loadBluetoothChime(), window.BEaconAgent ? window.BEaconAgent.load() : Promise.resolve()]);
     }
 
     // Jibo's speech language: saved as soon as it is chosen; on failure the switch goes back.
@@ -493,6 +495,33 @@
             $('#auto-update-status').textContent = error.message;
             reportError(error);
         }).then(function () { input.disabled = false; });
+    });
+
+    function showBeaconPassword (enabled) {
+        $('#beacon-password-state').textContent = enabled ? 'On. BEacon asks for the password.' : 'Off. Anyone on your Wi-Fi can open BEacon.';
+        $('#beacon-password-save').textContent = enabled ? 'Change password' : 'Set password';
+        $('#beacon-password-off').hidden = !enabled;
+    }
+    function loadBeaconPassword () {
+        return api('GET', '/api/password').then(function (data) { showBeaconPassword(data.enabled === true); });
+    }
+    $('#beacon-password-save').addEventListener('click', function () {
+        var input = $('#beacon-password'), button = this;
+        if (input.value.length < 4) { $('#beacon-password-status').textContent = 'Use at least 4 characters.'; return; }
+        button.disabled = true;
+        api('POST', '/api/password', { password: input.value }).then(function (data) {
+            input.value = '';
+            showBeaconPassword(data.enabled === true);
+            $('#beacon-password-status').textContent = 'Saved. Other devices need the new password.';
+        }).catch(reportError).then(function () { button.disabled = false; });
+    });
+    $('#beacon-password-off').addEventListener('click', function () {
+        var button = this;
+        button.disabled = true;
+        api('POST', '/api/password', { password: null }).then(function (data) {
+            showBeaconPassword(data.enabled === true);
+            $('#beacon-password-status').textContent = 'Password turned off.';
+        }).catch(reportError).then(function () { button.disabled = false; });
     });
 
     function loadAdvancedSecurity () {

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#00d4f0">
+<title>BEacon</title>
+<link rel="icon" href="favicon.png" type="image/png" sizes="192x192">
+<link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180">
+<script src="appearance.js"></script>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="toolbar">
+    <div class="toolbar-start"><h1 class="toolbar-title">BEacon</h1></div>
+</header>
+<main>
+<form class="setting-block" id="login" style="max-width: 420px; margin: 32px auto;">
+    <p class="section-header" style="margin-top: 0;">Log in</p>
+    <label for="password" style="display: block; margin-bottom: 8px;">Password</label>
+    <input id="password" type="password" autocomplete="current-password" maxlength="128" required autofocus style="display: block; width: 100%; box-sizing: border-box;">
+    <p class="hint" id="status" role="status"></p>
+    <button class="btn btn-primary" type="submit" id="submit">Log in</button>
+    <p class="hint">You stay logged in on this device for 30 days.</p>
+</form>
+</main>
+<script>
+document.getElementById('login').addEventListener('submit', function (event) {
+    event.preventDefault();
+    var button = document.getElementById('submit'), status = document.getElementById('status');
+    button.disabled = true;
+    status.textContent = 'Checking…';
+    fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
+        body: JSON.stringify({ password: document.getElementById('password').value }) })
+        .then(function (res) { return res.json().catch(function () { return {}; }).then(function (data) {
+            if (!res.ok) { throw new Error(data.error || 'Login failed'); }
+            location.reload();
+        }); })
+        .catch(function (error) { status.textContent = error.message; button.disabled = false; });
+});
+</script>
+</body>
+</html>

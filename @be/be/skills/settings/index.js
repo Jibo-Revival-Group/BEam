@@ -2941,6 +2941,8 @@ class AboutSkill extends SubSkill_1.default {
         super(skill, intent, onClose);
         this.view = AboutPage_1.default.about(null, this.log);
         this.view.once(jibo.face.views.CLOSED, this.destroyThenClose);
+        try { this.detachSecret = require(require('path').join(__dirname, 'beacon-password-code')).forAbout(this.view); }
+        catch (err) { this.log.error('BEacon password code', err); }
         this.timeout = new TouchyTimeout_1.default(() => {
             this.stopAndDestroy(this.onClose);
         }, TIMEOUT_TIME);
@@ -2963,6 +2965,10 @@ class AboutSkill extends SubSkill_1.default {
         if (this.timeout) {
             this.timeout.destroy();
             this.timeout = null;
+        }
+        if (this.detachSecret) {
+            this.detachSecret();
+            this.detachSecret = null;
         }
         this.view = null;
         super.destroy();

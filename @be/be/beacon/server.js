@@ -48,6 +48,7 @@ const agentSettings = require('./lib/agent-settings');
 const agentProvider = require('./lib/agent-provider');
 const agentMemory = require('./lib/agent-memory');
 const skillSettings = require('./lib/skill-settings');
+const password = require('./lib/password');
 // An installed custom skill that has settings, by package name.
 function settingsSkill (id) {
     const item = customSkills.inventory().skills.filter(s => s.packageName === id)[0];
@@ -137,6 +138,17 @@ const routes = {
         return u.readJson(req, 4096).then(body => cameraController.configure(body && body.enabled))
             .then(data => u.sendJson(res, 200, data));
     }),
+    'GET /api/password': guard((req, res) => { u.sendJson(res, 200, { enabled: password.enabled() }); }),
+    // Set or change (the gate already asked for the current password), or turn off with { password: null }.
+    'POST /api/password': guard((req, res) => u.readJson(req, 4096).then(body => {
+        if (body && body.password === null) { password.clear(); res.setHeader('Set-Cookie', password.cookie(null)); return u.sendJson(res, 200, { enabled: false }); }
+        return password.set(body && body.password).then(id => { res.setHeader('Set-Cookie', password.cookie(id)); u.sendJson(res, 200, { enabled: true }); });
+    })),
+    'POST /api/login': guard((req, res) => u.readJson(req, 4096).then(body => password.login(body && body.password)).then(id => {
+        res.setHeader('Set-Cookie', password.cookie(id));
+        u.sendJson(res, 200, { ok: true });
+    })),
+    'POST /api/logout': guard((req, res) => { req.resume(); password.logout(req); res.setHeader('Set-Cookie', password.cookie(null)); u.sendJson(res, 200, { ok: true }); }),
     'GET /api/advanced-security': guard((req, res) => { u.sendJson(res, 200, { enabled: require('./lib/advanced-security').get() }); }),
     'POST /api/advanced-security': guard((req, res) => {
         return u.readJson(req, 4096).then(body => u.sendJson(res, 200, { enabled: require('./lib/advanced-security').set(body && body.enabled) }));
@@ -565,6 +577,13 @@ function crossSite (req) {
     return !match || match[1].toLowerCase() !== String(req.headers.host || '').toLowerCase();
 }
 
+// What answers without a BEacon password: robot discovery (BEep, BEetle), the login itself, JiboSync's
+// robot-to-robot calls (lanOnly, checked by cluster id) and Jibo's own skills on this robot.
+const OPEN = ['GET /api/status', 'GET /api/password', 'POST /api/login', 'GET /api/jibosync/info', 'GET /api/jibosync/person',
+    'POST /api/jibosync/join', 'POST /api/jibosync/leave'];
+function loopback (req) { return /^(127\.|::1$|::ffff:127\.)/.test((req.socket && req.socket.remoteAddress) || ''); }
+function allowed (req, key) { return OPEN.indexOf(key) !== -1 || loopback(req) || !password.enabled() || password.check(req); }
+
 function requestHandler (req, res) {
     // Hand-rolled rather than url.parse(): this also has to run on the
     // robot's Node 6, which predates the WHATWG URL parser.
@@ -589,6 +608,12 @@ function requestHandler (req, res) {
             pathname !== '/api/camera-stream/settings') {
         handleError(res, fail('Stop camera streaming before using other robot controls', 409));
         return;
+    }
+    if (!allowed(req, method + ' ' + pathname)) {
+        req.resume();
+        if (pathname.indexOf('/api/') === 0 || method !== 'GET') { handleError(res, fail('Log in to BEacon first.', 401)); return; }
+        // Pages get the login form; scripts, styles and icons still load so the form looks like BEacon.
+        if (pathname === '/' || /\.html$/.test(pathname)) { serveStatic(req, res, '/login.html'); return; }
     }
     const route = routes[method + ' ' + pathname];
     if (route) {

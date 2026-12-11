@@ -249,13 +249,24 @@
         <p class="hint">Installs new versions of skills and themes from the Store when they come out. Uploaded ZIPs are not updated.</p>
         <p class="hint" id="auto-update-status" role="status"></p>
     </div>
+    <p class="section-header">BEacon password</p>
+    <div class="setting-block">
+        <p class="hint" id="beacon-password-state">Off. Anyone on your Wi-Fi can open BEacon.</p>
+        <div class="form-row">
+            <input id="beacon-password" type="password" autocomplete="new-password" minlength="4" maxlength="128" placeholder="New password" aria-label="New password">
+            <button class="btn" type="button" id="beacon-password-save">Set password</button>
+            <button class="btn btn-flat" type="button" id="beacon-password-off" hidden>Turn off</button>
+        </div>
+        <p class="hint">Each phone or computer asks for it once, then stays logged in for 30 days. Forgot it? On Jibo, open Settings &rsaquo; About and swipe up, up, down, down, left, right, left, right, then tap three times to turn the password off.</p>
+        <p class="hint" id="beacon-password-status" role="status"></p>
+    </div>
     <p class="section-header">Advanced Security Mode</p>
     <div class="setting-block">
         <label class="unit-choice">
             <input id="advanced-security-enabled" type="checkbox" disabled>
             <span>Close every port except BEacon</span>
         </label>
-        <p class="hint">Only what Jibo<p class="hint">Only BEacon (port 8123) accepts connections from your network. SSH, AirPlay and the Services page&rsquo;s developer pages stop working.rsquo;s features use accepts connections from your network: BEacon (port 8123, also used by BEep, Home Assistant and JiboSync) and AirPlay. Developer access stops working: SSH and the Services page<p class="hint">Only BEacon (port 8123) accepts connections from your network. SSH, AirPlay and the Services page&rsquo;s developer pages stop working.rsquo;s developer pages. If Jibo doesn&rsquo;t finish starting or BEacon stops answering for 3 minutes, SSH (port 22) opens so he can be fixed.</p>
+        <p class="hint">Only what Jibo&rsquo;s features use accepts connections from your network: BEacon (port 8123, also used by BEep, Home Assistant and JiboSync) and AirPlay. Developer access stops working: SSH and the Services page&rsquo;s developer pages. If Jibo doesn&rsquo;t finish starting or BEacon stops answering for 3 minutes, SSH (port 22) opens so he can be fixed.</p>
         <p class="hint" id="advanced-security-status" role="status"></p>
     </div>
     <p class="section-header">Camera streaming</p>
