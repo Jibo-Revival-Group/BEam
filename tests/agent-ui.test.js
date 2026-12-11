@@ -46,7 +46,7 @@ async function run() {
     assert.deepStrictEqual(requests[requests.length - 1].body, { provider: 'free' }, 'the Free model comes from BEefy');
     assert.strictEqual(element('agent-model').value, 'claude-sonnet-5-5');
     assert(element('agent-model').readOnly); assert(element('agent-load-models').hidden);
-    assert(/may switch it/.test(element('agent-free-hint').textContent));
+    assert(/fair limit/.test(element('agent-free-hint').textContent));
     next = { provider: 'free', endpoint: '', model: 'free', hasApiKey: false, ready: true };
     element('agent-settings').onsubmit({ preventDefault() {} }); await flush();
     assert.strictEqual(requests[requests.length - 1].body.model, 'free', 'saves "whatever Free uses"');

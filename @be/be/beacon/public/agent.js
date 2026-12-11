@@ -12,7 +12,7 @@
         field('endpoint').required = local();
         field('key-row').hidden = free; field('key-status').hidden = free;
         field('free-hint').hidden = !free;
-        field('free-hint').textContent = 'Free uses 5x1’s AI. The model shown is the one Free uses right now; 5x1 may switch it at any time. No personal API key is needed.';
+        field('free-hint').textContent = 'Free mode uses AI through 5x1 with a fair limit. You don’t need your own account or key. The model shown is the one Free uses right now, and 5x1 may change it.';
         field('key-label').textContent = hermes ? 'API server key' : local() ? 'API key (optional)' : 'API key';
         field('key').required = !free && (hermes || !local()) && !(same() && saved.hasApiKey) && !field('clear-key').checked;
         field('model-label').textContent = field('provider').value === 'openclaw' || hermes ? 'Model / agent' : 'Model';
@@ -27,7 +27,7 @@
             }
         }
         field('endpoint').placeholder = hermes ? 'http://hermes-server:8642/v1' : 'http://server:11434';
-        field('endpoint-hint').textContent = hermes ? 'Use your Hermes Agent API server URL, such as http://hermes-server:8642/v1, and its API_SERVER_KEY. The default model is hermes-agent; load models to select a profile. Hermes can use its configured tools and retain server-side history. Localhost here means Jibo.' : 'Use an OpenAI-compatible base URL including /v1. For OpenClaw, enable its chat-completions endpoint and select an agent such as openclaw/default. For Ollama, use the server root without /api.';
+        field('endpoint-hint').textContent = hermes ? 'Use your Hermes Agent API server URL, such as http://hermes-server:8642/v1, and its API_SERVER_KEY. The default model is hermes-agent; load models to select a profile. Hermes can use its configured tools and retain server-side history. Localhost here means Jibo.' : 'The web address of your AI service. Most end in /v1. For Ollama, leave off /api at the end. For OpenClaw, turn on its chat feature first and pick an agent such as openclaw/default.';
         field('key-status').textContent = same() && saved.hasApiKey ? 'A key is saved on Jibo. Leave blank to keep it.' : 'No saved key for this service.';
     }
     function body() { var free = field('provider').value === 'free'; return { provider: field('provider').value, endpoint: local() ? field('endpoint').value.trim() : '', model: free ? 'free' : field('model').value.trim(), memory: field('memory').checked, nickname: field('nickname').value.trim(), apiKey: free ? '' : field('key').value, clearApiKey: free || field('clear-key').checked }; }

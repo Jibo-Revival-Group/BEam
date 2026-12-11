@@ -91,7 +91,7 @@
         function storeErrors(data) {
             var errors = (data.sources || []).concat(data.entries || []).filter(function (item) { return item.error; });
             if (errors.length) { reportError(new Error('Storefront refresh failed: ' + errors[0].error +
-                (errors.length > 1 ? ' (' + errors.length + ' errors)' : '') + '. Cached themes are still available.')); }
+                (errors.length > 1 ? ' (' + errors.length + ' errors)' : '') + '. Themes it already found are still shown.')); }
         }
         var opener = null, managementOpener = null, refreshing = null, refreshTimer = null, uploading = false, inventory = { themes: [], active: null, live: { live: false } };
         var skillInventory = { skills: [] }, voiceInventory = { voices: [], active: null };
@@ -376,7 +376,7 @@
             var sources = $('#store-sources'); sources.textContent = '';
             data.sources.forEach(function (source) {
                 var row = el('div', 'card store-source'); row.appendChild(el('p', null, source.name || source.url));
-                row.appendChild(el('p', 'hint', source.local ? 'Voices downloaded from themes' : source.error ? source.error + ' · Showing cached entries' : source.refreshedAt ?
+                row.appendChild(el('p', 'hint', source.local ? 'Voices downloaded from themes' : source.error ? source.error + ' · Showing the last list we got' : source.refreshedAt ?
                     'Last refreshed ' + new Date(source.refreshedAt).toLocaleString() : 'Refresh to load themes'));
                 if (!source.local) { button(row, 'Refresh', function () { return refreshStore(source.id); }); }
                 button(row, 'Remove', function () { return action('DELETE', '/api/store/sources?id=' + encodeURIComponent(source.id)); });
@@ -626,8 +626,8 @@
                 return fetch('/api/store/upload?name=' + encodeURIComponent(file.name) + (accept ? '&accept=' + encodeURIComponent(accept.join(',')) : ''), uploadOptions).then(function (res) {
                     return res.text().then(function (text) {
                         var data;
-                        try { data = JSON.parse(text); } catch (err) { throw new Error('BEacon returned an invalid upload response (HTTP ' + res.status + ')'); }
-                        if (!res.ok) { var e = new Error(data.error || 'Upload failed (HTTP ' + res.status + ')'); e.status = res.status; e.detail = data.detail; throw e; } return data;
+                        try { data = JSON.parse(text); } catch (err) { throw new Error('Upload failed (error ' + res.status + ')'); }
+                        if (!res.ok) { var e = new Error(data.error || 'Upload failed (error ' + res.status + ')'); e.status = res.status; e.detail = data.detail; throw e; } return data;
                     });
                 });
             }, 'ZIP upload')
@@ -642,7 +642,7 @@
                 });
         }
         function addSource() {
-            return options.prompt({ title: 'Add storefront', placeholder: 'https://github.com/ZaneThePython/Astra', hint: 'A manifest URL or a single GitHub repository' })
+            return options.prompt({ title: 'Add storefront', placeholder: 'https://github.com/ZaneThePython/Astra', hint: 'A store link or a GitHub link' })
                 .then(function (value) { if (value) { return action('POST', '/api/store/sources', { url: value }); } });
         }
         // After a theme is applied: if it links its own voice that Jibo is not using yet, ask once per theme version.

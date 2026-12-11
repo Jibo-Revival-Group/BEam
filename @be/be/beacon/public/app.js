@@ -428,11 +428,11 @@
             var li = document.createElement('li');
             var text = robot.robotId + ' (' + robot.address + '): ';
             var button = null;
-            if (robot.status === 'not in cluster') { text += 'not in this cluster'; button = ['Add', '/api/jibosync/add']; }
+            if (robot.status === 'not in cluster') { text += 'not in this group'; button = ['Add', '/api/jibosync/add']; }
             else {
                 if (robot.status === 'synced') { text += 'synced'; }
-                else if (robot.status === 'different version') { text += 'in this cluster, not synced: different version (' + [robot.versions.os, robot.versions.services, robot.versions.beam].join(', ') + ')'; }
-                else { text += 'in this cluster, not reachable'; }
+                else if (robot.status === 'different version') { text += 'in this group, not synced: different 5x1 version (' + [robot.versions.os, robot.versions.services, robot.versions.beam].join(', ') + ')'; }
+                else { text += 'in this group, can’t be reached'; }
                 button = ['Remove', '/api/jibosync/remove'];
             }
             li.appendChild(document.createTextNode(text + ' '));
@@ -444,12 +444,12 @@
         });
         var status = $('#jibosync-status');
         if (data.syncing) { status.textContent = data.inCluster ? 'Syncing…' : 'Looking for robots…'; }
-        else if (!last) { status.textContent = data.inCluster ? 'Not synced yet.' : 'This robot is not in a cluster. Find robots, then add one to start a cluster.'; }
+        else if (!last) { status.textContent = data.inCluster ? 'Not synced yet.' : 'This robot isn’t in a group. Find robots, then add one to start a group.'; }
         else {
             var when = new Date(last.finished || last.at).toLocaleString();
             var parts = [(data.inCluster ? 'Last sync ' : 'Last looked ') + when + '.'];
             if (!robots.length) { parts.push('No other 5x1 robots found on this Wi-Fi.'); }
-            if (!data.inCluster && robots.length) { parts.push('Add a robot to start a cluster.'); }
+            if (!data.inCluster && robots.length) { parts.push('Add a robot to start a group.'); }
             if (last.imported || last.removed || last.settings) { parts.push(last.imported + ' people updated, ' + last.removed + ' removed, ' + (last.settings || 0) + ' report settings updated.'); }
             if (last.errors && last.errors.length) { parts.push('Problems: ' + last.errors.join('; ')); }
             status.textContent = parts.join(' ');
@@ -471,7 +471,7 @@
         });
     });
     $('#jibosync-leave').addEventListener('click', function () {
-        if (!window.confirm('Leave this cluster? This robot keeps its people but stops syncing.')) { return; }
+        if (!window.confirm('Leave this group? This robot keeps its people but stops sharing them.')) { return; }
         jiboSyncAction('/api/jibosync/leave');
     });
 
@@ -536,7 +536,7 @@
         input.disabled = true;
         api('POST', '/api/advanced-security', { enabled: input.checked }).then(function (data) {
             input.checked = data.enabled === true;
-            $('#advanced-security-status').textContent = data.enabled ? 'On. Ports close within 15 seconds.' : 'Off. Ports open within 15 seconds.';
+            $('#advanced-security-status').textContent = data.enabled ? 'On. Takes effect within 15 seconds.' : 'Off. Takes effect within 15 seconds.';
         }).catch(function (error) {
             input.checked = previous;
             reportError(error);
