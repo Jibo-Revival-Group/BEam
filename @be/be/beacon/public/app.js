@@ -501,6 +501,7 @@
         $('#beacon-password-state').textContent = enabled ? 'On. BEacon asks for the password.' : 'Off. Anyone on your Wi-Fi can open BEacon.';
         $('#beacon-password-save').textContent = enabled ? 'Change password' : 'Set password';
         $('#beacon-password-off').hidden = !enabled;
+        $('#beacon-sign-out').hidden = !enabled;
     }
     function loadBeaconPassword () {
         return api('GET', '/api/password').then(function (data) { showBeaconPassword(data.enabled === true); });
@@ -514,6 +515,9 @@
             showBeaconPassword(data.enabled === true);
             $('#beacon-password-status').textContent = 'Saved. Other devices need the new password.';
         }).catch(reportError).then(function () { button.disabled = false; });
+    });
+    $('#beacon-sign-out').addEventListener('click', function () {
+        api('POST', '/api/logout').then(function () { location.reload(); }).catch(reportError);
     });
     $('#beacon-password-off').addEventListener('click', function () {
         var button = this;
