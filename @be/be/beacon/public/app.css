@@ -1371,3 +1371,9 @@ a.details-developer-name:hover { text-decoration: underline; }
 .screen-frame.is-full { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1200; display: flex; align-items: center; justify-content: center; background: #000; }
 .screen-frame.is-full .screen-stage { width: min(100vw, 177.78vh); height: min(56.25vw, 100vh); padding-bottom: 0; border-radius: 0; }
 .screen-frame.is-full .screen-exit { display: inline-flex; position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); right: 12px; z-index: 3; min-height: 36px; padding: 6px 14px; opacity: 0.85; }
+
+/* Spacing: wrapped form rows get a gap both ways, and a button straight after a field or pill gets room. */
+.form-row { gap: 10px; }
+.form-row > * { margin: 0; }
+.setting-block > .btn { margin-top: 16px; }
+@media (max-width: 480px) { .toolbar-logo { height: 32px; margin-right: 8px; } .toolbar-title { font-size: 18px; } }
