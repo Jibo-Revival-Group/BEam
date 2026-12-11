@@ -21,9 +21,9 @@
     <p class="section-header" style="margin-top: 0;">Log in</p>
     <label for="password" style="display: block; margin-bottom: 8px;">Password</label>
     <input id="password" type="password" autocomplete="current-password" maxlength="128" required autofocus style="display: block; width: 100%; box-sizing: border-box;">
+    <label class="unit-choice" style="margin-top: 12px;"><input id="remember" type="checkbox" checked> <span>Remember me for 30 days</span></label>
     <p class="hint" id="status" role="status"></p>
     <button class="btn btn-primary" type="submit" id="submit">Log in</button>
-    <p class="hint">You stay logged in on this device for 30 days.</p>
 </form>
 </main>
 <script>
@@ -33,7 +33,7 @@ document.getElementById('login').addEventListener('submit', function (event) {
     button.disabled = true;
     status.textContent = 'Checking…';
     fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
-        body: JSON.stringify({ password: document.getElementById('password').value }) })
+        body: JSON.stringify({ password: document.getElementById('password').value, remember: document.getElementById('remember').checked }) })
         .then(function (res) { return res.json().catch(function () { return {}; }).then(function (data) {
             if (!res.ok) { throw new Error(data.error || 'Login failed'); }
             location.reload();

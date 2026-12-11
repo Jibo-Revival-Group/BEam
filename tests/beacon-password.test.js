@@ -55,9 +55,16 @@ server.listen(0, '0.0.0.0', function () {
         .then(function (res) { assert.strictEqual(res.statusCode, 200, 'discovery stays open'); return send('GET', '/api/menu', undefined, undefined, '127.0.0.1'); })
         .then(function (res) { assert.strictEqual(res.statusCode, 200, "Jibo's own skills (loopback) stay open"); return send('GET', '/api/menu', undefined, cookie); })
         .then(function (res) { assert.strictEqual(res.statusCode, 200, 'the browser that set it stays in'); return send('POST', '/api/login', { password: 'nope' }); })
-        .then(function (res) { assert.strictEqual(res.statusCode, 401, 'wrong password'); return send('POST', '/api/login', { password: 'hunter22' }); })
+        .then(function (res) { assert.strictEqual(res.statusCode, 401, 'wrong password'); return send('POST', '/api/login', { password: 'hunter22', remember: false }); })
         .then(function (res) {
             assert.strictEqual(res.statusCode, 200);
+            assert(!/Max-Age/.test(res.headers['set-cookie'][0]), 'Remember me off: the cookie ends with the browser session');
+            return send('GET', '/api/menu', undefined, sessionOf(res));
+        })
+        .then(function (res) { assert.strictEqual(res.statusCode, 200, 'a not-remembered login still works'); return send('POST', '/api/login', { password: 'hunter22' }); })
+        .then(function (res) {
+            assert.strictEqual(res.statusCode, 200);
+            assert(/Max-Age=2592000/.test(res.headers['set-cookie'][0]), 'remembered by default for 30 days');
             var other = sessionOf(res);
             return send('GET', '/', undefined, other).then(function (page) {
                 assert(!/id="login"/.test(page.text), 'logged-in page is BEacon');

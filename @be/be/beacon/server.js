@@ -144,10 +144,10 @@ const routes = {
         if (body && body.password === null) { password.clear(); res.setHeader('Set-Cookie', password.cookie(null)); return u.sendJson(res, 200, { enabled: false }); }
         return password.set(body && body.password).then(id => { res.setHeader('Set-Cookie', password.cookie(id)); u.sendJson(res, 200, { enabled: true }); });
     })),
-    'POST /api/login': guard((req, res) => u.readJson(req, 4096).then(body => password.login(body && body.password)).then(id => {
-        res.setHeader('Set-Cookie', password.cookie(id));
+    'POST /api/login': guard((req, res) => u.readJson(req, 4096).then(body => password.login(body && body.password).then(id => {
+        res.setHeader('Set-Cookie', password.cookie(id, !(body && body.remember === false)));
         u.sendJson(res, 200, { ok: true });
-    })),
+    }))),
     'POST /api/logout': guard((req, res) => { req.resume(); password.logout(req); res.setHeader('Set-Cookie', password.cookie(null)); u.sendJson(res, 200, { ok: true }); }),
     'GET /api/advanced-security': guard((req, res) => { u.sendJson(res, 200, { enabled: require('./lib/advanced-security').get() }); }),
     'POST /api/advanced-security': guard((req, res) => {

@@ -1,7 +1,7 @@
 'use strict';
 
 // Etc › BEacon password: optional, off unless set. The file keeps a salted hash, never the password,
-// plus the browsers that logged in (a session lasts 30 days). Settings › About's secret code
+// plus the browsers that logged in (a session lasts 30 days; without "Remember me" the cookie ends with the browser session). Settings › About's secret code
 // (robot-password-reset.js in Settings) deletes the file when the owner forgot the password.
 // The file is re-read on every check so Settings and BEacon never disagree.
 const crypto = require('crypto');
@@ -101,8 +101,9 @@ function clear() {
     catch (error) { if (error.code !== 'ENOENT') { throw error; } }
 }
 
-function cookie(id) {
-    return id ? COOKIE + '=' + id + '; Max-Age=' + SESSION_MS / 1000 + '; Path=/; HttpOnly; SameSite=Lax'
+// Without remember it's a browser-session cookie (gone when the browser closes); the robot still expires it after 30 days.
+function cookie(id, remember) {
+    return id ? COOKIE + '=' + id + (remember === false ? '' : '; Max-Age=' + SESSION_MS / 1000) + '; Path=/; HttpOnly; SameSite=Lax'
         : COOKIE + '=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax';
 }
 
