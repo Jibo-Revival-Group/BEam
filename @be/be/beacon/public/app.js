@@ -351,7 +351,7 @@
     }
 
     function loadEtc () {
-        return Promise.all([loadCameraStreamSetting(), loadAutoUpdate(), loadJiboSync(), loadLanguage(), loadWakeTime(), loadAdvancedSecurity(), loadBeaconPassword(), loadBluetoothChime(), window.BEaconAgent ? window.BEaconAgent.load() : Promise.resolve()]);
+        return Promise.all([loadCameraStreamSetting(), loadAutoUpdate(), loadJiboSync(), loadLanguage(), loadWakeTime(), loadAdvancedSecurity(), loadTailscale(), loadBeaconPassword(), loadBluetoothChime(), window.BEaconAgent ? window.BEaconAgent.load() : Promise.resolve()]);
     }
 
     // Jibo's speech language: saved as soon as it is chosen; on failure the switch goes back.
@@ -545,6 +545,38 @@
             input.checked = previous;
             reportError(error);
         }).then(function () { input.disabled = false; });
+    });
+
+    var tailscaleTimer = null;
+    function showTailscale (data) {
+        var input = $('#tailscale-enabled'), signIn = $('#tailscale-sign-in');
+        input.checked = data.enabled === true;
+        input.disabled = data.downloading === true;
+        var text = !data.enabled ? '' : data.error ? data.error : data.downloading ? 'Getting Tailscale ready…' :
+            data.authUrl ? 'Sign in to finish. Jibo joins the account you sign in with.' :
+            data.ip ? 'On. Jibo’s Tailscale address is ' + data.ip + (data.dnsName ? ' (' + data.dnsName + ')' : '') + '. BEep picks it up by itself.' : 'Starting…';
+        $('#tailscale-status').textContent = text;
+        signIn.hidden = !data.authUrl;
+        if (data.authUrl) { signIn.href = data.authUrl; }
+        $('#tailscale-sign-out').hidden = !(data.enabled && data.ip);
+        // Keep checking while it's on its way: downloading, starting, or waiting for the sign-in.
+        clearTimeout(tailscaleTimer);
+        if (data.enabled && !data.ip && !data.error && state.panel === 'etc') { tailscaleTimer = setTimeout(loadTailscale, 3000); }
+    }
+    function loadTailscale () { return api('GET', '/api/tailscale').then(showTailscale); }
+    $('#tailscale-enabled').addEventListener('change', function () {
+        var input = this, previous = !input.checked;
+        input.disabled = true;
+        if (input.checked) { $('#tailscale-status').textContent = 'Getting Tailscale ready…'; }
+        api('POST', '/api/tailscale', { enabled: input.checked }).then(showTailscale).catch(function (error) {
+            input.checked = previous; input.disabled = false;
+            reportError(error);
+        });
+    });
+    $('#tailscale-sign-out').addEventListener('click', function () {
+        var button = this;
+        button.disabled = true;
+        api('POST', '/api/tailscale/sign-out').then(showTailscale).catch(reportError).then(function () { button.disabled = false; });
     });
 
     function loadCameraStreamSetting () {

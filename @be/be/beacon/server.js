@@ -153,6 +153,12 @@ const routes = {
     'POST /api/advanced-security': guard((req, res) => {
         return u.readJson(req, 4096).then(body => u.sendJson(res, 200, { enabled: require('./lib/advanced-security').set(body && body.enabled) }));
     }),
+    // More › Remote access (Tailscale): on/off, the sign-in link, Jibo's tailnet address, and signing out.
+    'GET /api/tailscale': guard((req, res) => { u.sendJson(res, 200, require('./lib/tailscale').status()); }),
+    'POST /api/tailscale': guard((req, res) => {
+        return u.readJson(req, 4096).then(body => require('./lib/tailscale').setEnabled(body && body.enabled)).then(data => u.sendJson(res, 200, data));
+    }),
+    'POST /api/tailscale/sign-out': guard((req, res) => require('./lib/tailscale').signOut().then(data => u.sendJson(res, 200, data))),
     'GET /api/auto-update': guard((req, res) => { u.sendJson(res, 200, { enabled: require('./lib/auto-update').get() }); }),
     'POST /api/auto-update': guard((req, res) => {
         return u.readJson(req, 4096).then(body => u.sendJson(res, 200, { enabled: require('./lib/auto-update').set(body && body.enabled) }));
@@ -171,7 +177,9 @@ const routes = {
     'GET /api/camera-stream/video': guard(cameraStream.stream),
     'GET /api/status': guard((req, res) => {
         // beReady: Be has fully started (a current skill); Advanced Security Mode opens SSH while it isn't.
-        u.sendJson(res, 200, Object.assign(system.status(), { battery: battery.summary(), beReady: !!(global.be && global.be.currentSkill) }));
+        // remoteUrl: Jibo's Tailscale address while it's on and signed in; BEep saves it as his remote address.
+        u.sendJson(res, 200, Object.assign(system.status(), { battery: battery.summary(), beReady: !!(global.be && global.be.currentSkill),
+            remoteUrl: require('./lib/tailscale').remoteUrl() }));
     }),
 
     'GET /api/skills': guard((req, res) => {
@@ -592,6 +600,10 @@ function homeAssistant (req, key) {
 function allowed (req, key) { return OPEN.indexOf(key) !== -1 || loopback(req) || !password.enabled() || password.check(req) || homeAssistant(req, key); }
 
 function requestHandler (req, res) {
+    // beacon-tailnet (lib/tailscale.js) proxies each tailnet visitor on its own loopback socket, naming them in
+    // X-Forwarded-For: treat the request as theirs, so the password, JiboSync's Wi-Fi-only check and Home Assistant apply.
+    const visitor = loopback(req) && req.headers['x-beacon-tailnet'] && String(req.headers['x-forwarded-for'] || '');
+    if (visitor && /^100\.\d+\.\d+\.\d+$/.test(visitor)) { Object.defineProperty(req.socket, 'remoteAddress', { value: visitor, configurable: true }); }
     // Hand-rolled rather than url.parse(): this also has to run on the
     // robot's Node 6, which predates the WHATWG URL parser.
     const raw = req.url || '/';

@@ -272,6 +272,19 @@
         <p class="hint">Other devices on your network can only reach what Jibo&rsquo;s features need: BEacon (which BEep, Home Assistant and robot groups also use) and AirPlay. Developer tools stop working. If Jibo doesn&rsquo;t finish starting up, or BEacon stops answering for 3 minutes, developer access turns back on so he can be fixed.</p>
         <p class="hint" id="advanced-security-status" role="status"></p>
     </div>
+    <p class="section-header">Remote access</p>
+    <div class="setting-block">
+        <label class="unit-choice">
+            <input id="tailscale-enabled" type="checkbox" disabled>
+            <span>Reach Jibo from anywhere with Tailscale</span>
+        </label>
+        <p class="hint">Jibo joins your Tailscale network, so BEacon and BEep work away from home. Put the free Tailscale app on your phone and sign in with the same account. Only BEacon is shared, and its password still applies.</p>
+        <p class="hint" id="tailscale-status" role="status"></p>
+        <div class="form-row">
+            <a class="btn btn-primary" id="tailscale-sign-in" target="_blank" rel="noopener" hidden>Sign in to Tailscale</a>
+            <button class="btn" type="button" id="tailscale-sign-out" hidden>Sign out of Tailscale</button>
+        </div>
+    </div>
     <p class="section-header">Camera streaming</p>
     <div class="setting-block">
         <label class="unit-choice">

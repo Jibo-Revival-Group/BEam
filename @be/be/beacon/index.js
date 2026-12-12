@@ -206,6 +206,11 @@ function start (options, callback) {
             warn('jibosync:', syncErr && syncErr.message);
         }
         try {
+            require('./lib/tailscale').start();
+        } catch (tsErr) {
+            warn('tailscale:', tsErr && tsErr.message);
+        }
+        try {
             require('./lib/bluetooth').watch(() => global.be);
         } catch (btErr) {
             warn('bluetooth:', btErr && btErr.message);
