@@ -1007,12 +1007,19 @@ main.is-store { max-width: none; width: 100%; margin: 0; padding: 0 12px 32px; }
 }
 
 .people-badges .badge {
-    opacity: 0.55;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    background: var(--hover);
 }
 
 .people-badges .badge.success {
-    opacity: 1;
+    color: var(--accent-dark);
+    background: var(--accent-dim);
 }
+:root[data-appearance="dark"] .people-badges .badge.success { color: var(--jibo-blue); }
 
 .people-card .setting-row {
     margin-top: 12px;
@@ -1175,8 +1182,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 @media (max-width: 600px) {
     main { padding: 20px 16px 24px; }
     main.is-store { padding: 0 6px 24px; }
-    .cards { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-    .stat { min-height: 88px; }
+    .cards { gap: 10px; }
+    .stat { min-height: 0; padding: 14px 16px; }
+    .stat .label { font-size: 13px; }
+    .stat .value { font-size: 16px; }
     .card, .setting-block { padding: 18px; }
     .setting-row { padding: 18px; }
     .bottom-nav { left: 8px; right: 8px; border-radius: 20px; }
@@ -1197,7 +1206,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 }
 
 .stat:last-child { grid-column: 1 / -1; }
-dl.kv > dd:only-child { grid-column: 1 / -1; }
 .setting-title { margin: 0; }
 .people-card-header .hint { padding: 4px 0 0; }
 .photos-grid > .empty { grid-column: 1 / -1; }
@@ -1352,4 +1360,6 @@ a.details-developer-name:hover { text-decoration: underline; }
 /* The dock's box is its own layer, so the edge stretch moves only the box, not the icons. */
 .bottom-nav { background: none; border-color: transparent; box-shadow: none; overflow: visible; }
 .dock-back { position: absolute; top: -2px; right: -2px; bottom: -2px; left: -2px; z-index: -1; background: var(--bg-card); border: 2px solid var(--sticker-line); border-radius: inherit; box-shadow: 0 5px 0 var(--sticker-drop); pointer-events: none; }
+/* File pickers (Bluetooth custom sound, skill settings) match BEacon's buttons instead of the browser's grey one. */
+input[type="file"]::file-selector-button { margin-right: 12px; padding: 8px 16px; border: 2px solid var(--line); border-radius: 999px; background: var(--bg-card); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
 

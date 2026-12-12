@@ -601,25 +601,9 @@
             list.innerHTML = '';
             return;
         }
-        var parts = [];
-        if (data.lastFullSyncTimestamp) {
-            parts.push('Last cloud sync: ' + new Date(data.lastFullSyncTimestamp).toLocaleString());
-        } else {
-            parts.push('No successful cloud loop sync yet (lastFullSyncTimestamp is empty).');
-        }
-        if (data.lastSyncAttemptTimestamp) {
-            parts.push('Last attempt: ' + new Date(data.lastSyncAttemptTimestamp).toLocaleString());
-        }
-        if (typeof data.lastCloudMemberCount === 'number') {
-            parts.push('Cloud seed members: ' + data.lastCloudMemberCount);
-        }
-        if (data.lastSyncErrorMessage) {
-            parts.push('Error: ' + data.lastSyncErrorMessage);
-        }
-        if (data.loopId) {
-            parts.push('Loop ' + data.loopId);
-        }
-        sync.textContent = parts.join(' · ');
+        // Only worth a line when something's wrong: owners don't need sync timestamps or loop IDs.
+        sync.textContent = data.lastSyncErrorMessage ? 'Couldn’t sync people: ' + data.lastSyncErrorMessage : '';
+        sync.hidden = !data.lastSyncErrorMessage;
         if (data.lastSyncErrorMessage) {
             sync.classList.add('error');
         } else {
@@ -655,27 +639,15 @@
             }
             var meta = el('div', 'people-meta');
             meta.appendChild(el('p', 'setting-title', member.writtenName || member.id));
-            var hintParts = [];
-            if (member.type === 'owner') {
-                hintParts.push('Owner');
-            } else if (member.type) {
-                hintParts.push(member.type);
-            } else {
-                hintParts.push('member');
-            }
-            if (member.id) { hintParts.push(member.id); }
-            meta.appendChild(el('p', 'hint', hintParts.join(' · ')));
+            meta.appendChild(el('p', 'hint', member.type === 'owner' ? 'Owner' : 'Family member'));
             header.appendChild(meta);
             card.appendChild(header);
 
             var badges = el('div', 'people-badges');
-            if (member.type === 'owner') {
-                badges.appendChild(el('span', 'badge success', 'Owner'));
-            }
             badges.appendChild(el('span', 'badge ' + (member.enrolled && member.enrolled.face ? 'success' : ''),
-                member.enrolled && member.enrolled.face ? 'Face enrolled' : 'Face not enrolled'));
+                member.enrolled && member.enrolled.face ? 'Knows their face' : 'Doesn’t know their face yet'));
             badges.appendChild(el('span', 'badge ' + (member.enrolled && member.enrolled.voice ? 'success' : ''),
-                member.enrolled && member.enrolled.voice ? 'Voice enrolled' : 'Voice not enrolled'));
+                member.enrolled && member.enrolled.voice ? 'Knows their voice' : 'Doesn’t know their voice yet'));
             card.appendChild(badges);
 
             if (member.canEdit) {
