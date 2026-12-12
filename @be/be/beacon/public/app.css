@@ -1362,4 +1362,10 @@ a.details-developer-name:hover { text-decoration: underline; }
 .dock-back { position: absolute; top: -2px; right: -2px; bottom: -2px; left: -2px; z-index: -1; background: var(--bg-card); border: 2px solid var(--sticker-line); border-radius: inherit; box-shadow: 0 5px 0 var(--sticker-drop); pointer-events: none; }
 /* File pickers (Bluetooth custom sound, skill settings) match BEacon's buttons instead of the browser's grey one. */
 input[type="file"]::file-selector-button { margin-right: 12px; padding: 8px 16px; border: 2px solid var(--line); border-radius: 999px; background: var(--bg-card); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
+/* More: group titles and the jump pills above them. */
+.settings-jump { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.settings-jump-pill { appearance: none; border: 2px solid var(--line); background: var(--bg-card); color: var(--text); border-radius: 999px; padding: 7px 14px; font: inherit; font-family: var(--round); font-size: 14px; cursor: pointer; }
+.settings-jump-pill:hover { background: var(--hover); }
+.settings-group { font-family: var(--round); font-size: 24px; line-height: 1.2; margin: 40px 0 4px; color: var(--text); scroll-margin-top: calc(var(--toolbar-h) + 16px); }
+.settings-jump + .settings-group { margin-top: 20px; }
 

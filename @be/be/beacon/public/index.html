@@ -85,14 +85,8 @@
         <p class="hint" id="reports-hint">Choose who these settings are for. Jibo uses them in that person&rsquo;s personal report.</p>
     </div>
     <p class="section-header">Weather</p>
-    <div class="setting-row">
-        <span class="icon icon-weather" aria-hidden="true"></span>
-        <div class="setting-body">
-            <div class="setting-title">Units</div>
-            <div class="setting-sub">The unit Jibo uses when saying the weather.</div>
-        </div>
-    </div>
     <div class="setting-block">
+        <p class="hint">The unit Jibo uses when saying the weather.</p>
         <div class="store-switch settings-switch" id="units-choices" role="radiogroup" aria-label="Temperature units">
             <span class="store-switch-slider" aria-hidden="true"></span>
             <button class="store-switch-tab" type="button" role="radio" data-value="fahrenheit" aria-checked="true">Fahrenheit (&deg;F)</button>
@@ -159,6 +153,52 @@
 
 
 <section class="panel" id="panel-etc">
+    <nav class="settings-jump" id="settings-jump" aria-label="Jump to"></nav>
+    <h2 class="settings-group" id="group-jibo">Jibo</h2>
+    <p class="section-header">Main Menu</p>
+    <div class="card"><p class="hint">Arrange skills and customize folders on Jibo’s main menu.</p><a class="btn btn-primary" href="#menu">Edit Main Menu</a></div>
+    <p class="section-header">Sleep</p>
+    <div class="setting-block">
+        <p class="hint">When Jibo wakes up from overnight sleep. Between 2:00 AM and 11:00 AM.</p>
+        <div class="form-row"><label for="wake-time">Wake-up time</label><input id="wake-time" type="time" min="02:00" max="11:00" step="300" required></div>
+        <div class="form-row">
+            <button class="btn btn-primary" data-action="save-wake-time">Save</button>
+        </div>
+    </div>
+    <p class="section-header">Bluetooth</p>
+    <div class="setting-block">
+        <p class="hint">The sound Jibo plays when a phone connects to him over Bluetooth.</p>
+        <div class="store-switch settings-switch" id="bluetooth-chime-choices" role="radiogroup" aria-label="Bluetooth connect sound">
+            <span class="store-switch-slider" aria-hidden="true"></span>
+            <button class="store-switch-tab" type="button" role="radio" data-value="jibo" aria-checked="true">Chime</button>
+            <button class="store-switch-tab" type="button" role="radio" data-value="lady" aria-checked="false">Voice</button>
+            <button class="store-switch-tab" type="button" role="radio" data-value="custom" aria-checked="false">Custom</button>
+            <button class="store-switch-tab" type="button" role="radio" data-value="off" aria-checked="false">Off</button>
+        </div>
+        <div class="form-row"><label for="bluetooth-chime-file">Custom sound</label><input id="bluetooth-chime-file" type="file" accept="audio/*"></div>
+        <p class="hint" id="bluetooth-chime-status" role="status" aria-live="polite"></p>
+    </div>
+    <!-- Hidden for now (Zane, 3.2.0-r2): the setting still works through /api/language. -->
+    <p class="section-header" id="language-header" hidden>Language</p>
+    <div class="setting-block" id="language-block" hidden>
+        <p class="hint">The language Jibo speaks, in his own voice. He still listens in English, and his screen stays in English. Other languages are experimental: he has an accent and translations can be wrong.</p>
+        <div class="store-switch settings-switch" id="language-choices" role="radiogroup" aria-label="Jibo's speech language">
+            <span class="store-switch-slider" aria-hidden="true"></span>
+            <button class="store-switch-tab" type="button" role="radio" data-value="en" aria-checked="true">English</button>
+            <button class="store-switch-tab" type="button" role="radio" data-value="es" aria-checked="false" lang="es">Espa&ntilde;ol</button>
+            <button class="store-switch-tab" type="button" role="radio" data-value="ro" aria-checked="false" lang="ro">Rom&acirc;n&#259;</button>
+        </div>
+    </div>
+    <p class="section-header">Updates</p>
+    <div class="setting-block">
+        <label class="unit-choice">
+            <input id="auto-update-enabled" type="checkbox" disabled>
+            <span>Update skills and themes automatically</span>
+        </label>
+        <p class="hint">Installs new versions of skills and themes from the Store when they come out. Skills and themes you uploaded yourself aren&rsquo;t updated.</p>
+        <p class="hint" id="auto-update-status" role="status"></p>
+    </div>
+    <h2 class="settings-group" id="group-chat">Chat</h2>
     <p class="section-header">Agent Mode</p>
     <form class="setting-block" id="agent-settings">
         <p class="hint">Say “Hey Jibo, let’s chat” to start a conversation. To end it, say “goodbye” or “stop”, swipe down on his face, or just stop talking for a minute. Use Free mode, or connect your own AI account.</p>
@@ -182,6 +222,7 @@
         <p class="hint" id="agent-memory-empty">Nothing yet.</p>
         <div class="form-row"><button class="btn" type="button" id="agent-memory-clear">Clear all</button></div>
     </form>
+    <h2 class="settings-group" id="group-connections">Connections</h2>
     <p class="section-header" id="jibosync-header">JiboSync</p>
     <div class="setting-block" id="jibosync">
         <p class="hint">Group this Jibo with your other 5x1 robots on the same Wi-Fi so they all know the same people (names, photos, faces and voices) and each person's report settings: calendar, home and work or school address, and news topics. All robots need the same 5x1 version. They catch up every 4 hours and whenever something changes. Removing everyone from one robot never empties the others.</p>
@@ -189,59 +230,29 @@
         <div class="form-row"><button class="btn btn-primary" type="button" id="jibosync-now">Find robots</button> <button class="btn" type="button" id="jibosync-leave" hidden>Leave group</button></div>
         <p class="hint" id="jibosync-status" role="status" aria-live="polite"></p>
     </div>
-    <p class="section-header">Main Menu</p>
-    <div class="card"><p class="hint">Arrange skills and customize folders on Jibo’s main menu.</p><a class="btn btn-primary" href="#menu">Edit Main Menu</a></div>
-    <!-- Hidden for now (Zane, 3.2.0-r2): the setting still works through /api/language. -->
-    <p class="section-header" id="language-header" hidden>Language</p>
-    <div class="setting-block" id="language-block" hidden>
-        <p class="hint">The language Jibo speaks, in his own voice. He still listens in English, and his screen stays in English. Other languages are experimental: he has an accent and translations can be wrong.</p>
-        <div class="store-switch settings-switch" id="language-choices" role="radiogroup" aria-label="Jibo's speech language">
-            <span class="store-switch-slider" aria-hidden="true"></span>
-            <button class="store-switch-tab" type="button" role="radio" data-value="en" aria-checked="true">English</button>
-            <button class="store-switch-tab" type="button" role="radio" data-value="es" aria-checked="false" lang="es">Espa&ntilde;ol</button>
-            <button class="store-switch-tab" type="button" role="radio" data-value="ro" aria-checked="false" lang="ro">Rom&acirc;n&#259;</button>
-        </div>
-    </div>
-    <p class="section-header">Sleep</p>
-    <div class="setting-block">
-        <p class="hint">When Jibo wakes up from overnight sleep. Between 2:00 AM and 11:00 AM.</p>
-        <div class="form-row"><label for="wake-time">Wake-up time</label><input id="wake-time" type="time" min="02:00" max="11:00" step="300" required></div>
-        <div class="form-row">
-            <button class="btn btn-primary" data-action="save-wake-time">Save</button>
-        </div>
-    </div>
-    <p class="section-header">Bluetooth</p>
-    <div class="setting-block">
-        <p class="hint">The sound Jibo plays when a phone connects to him over Bluetooth.</p>
-        <div class="store-switch settings-switch" id="bluetooth-chime-choices" role="radiogroup" aria-label="Bluetooth connect sound">
-            <span class="store-switch-slider" aria-hidden="true"></span>
-            <button class="store-switch-tab" type="button" role="radio" data-value="jibo" aria-checked="true">Chime</button>
-            <button class="store-switch-tab" type="button" role="radio" data-value="lady" aria-checked="false">Voice</button>
-            <button class="store-switch-tab" type="button" role="radio" data-value="custom" aria-checked="false">Custom</button>
-            <button class="store-switch-tab" type="button" role="radio" data-value="off" aria-checked="false">Off</button>
-        </div>
-        <div class="form-row"><label for="bluetooth-chime-file">Custom sound</label><input id="bluetooth-chime-file" type="file" accept="audio/*"></div>
-        <p class="hint" id="bluetooth-chime-status" role="status" aria-live="polite"></p>
-    </div>
-    <p class="section-header">Appearance</p>
-    <div class="setting-block">
-        <p class="hint">Choose BEacon&rsquo;s appearance. System follows your device.</p>
-        <div class="store-switch settings-switch" id="appearance-choices" role="radiogroup" aria-label="BEacon appearance">
-            <span class="store-switch-slider" aria-hidden="true"></span>
-            <button class="store-switch-tab" type="button" role="radio" data-value="bright" aria-checked="false">Bright</button>
-            <button class="store-switch-tab" type="button" role="radio" data-value="system" aria-checked="true">System</button>
-            <button class="store-switch-tab" type="button" role="radio" data-value="dark" aria-checked="false">Dark</button>
-        </div>
-    </div>
-    <p class="section-header">Updates</p>
+    <p class="section-header">Remote access</p>
     <div class="setting-block">
         <label class="unit-choice">
-            <input id="auto-update-enabled" type="checkbox" disabled>
-            <span>Update skills and themes automatically</span>
+            <input id="tailscale-enabled" type="checkbox" disabled>
+            <span>Reach Jibo from anywhere with Tailscale</span>
         </label>
-        <p class="hint">Installs new versions of skills and themes from the Store when they come out. Skills and themes you uploaded yourself aren&rsquo;t updated.</p>
-        <p class="hint" id="auto-update-status" role="status"></p>
+        <p class="hint">Jibo joins your Tailscale network, so BEacon and BEep work away from home. Put the free Tailscale app on your phone and sign in with the same account. Only BEacon is shared, and its password still applies.</p>
+        <p class="hint" id="tailscale-status" role="status"></p>
+        <div class="form-row">
+            <a class="btn btn-primary" id="tailscale-sign-in" target="_blank" rel="noopener" hidden>Sign in to Tailscale</a>
+            <button class="btn" type="button" id="tailscale-sign-out" hidden>Sign out of Tailscale</button>
+        </div>
     </div>
+    <p class="section-header">Home Assistant camera</p>
+    <div class="setting-block">
+        <label class="unit-choice">
+            <input id="camera-stream-enabled" type="checkbox" disabled>
+            <span>Allow camera streaming</span>
+        </label>
+        <p class="hint">Allow Home Assistant to start camera streaming. Turning this off stops any active stream.</p>
+        <p class="hint" id="camera-stream-setting-status" role="status"></p>
+    </div>
+    <h2 class="settings-group" id="group-security">Privacy &amp; security</h2>
     <p class="section-header">BEacon password</p>
     <div class="setting-block">
         <p class="hint" id="beacon-password-state">Off. Anyone on your Wi-Fi can open BEacon.</p>
@@ -263,34 +274,22 @@
         <p class="hint">Other devices on your network can only reach what Jibo&rsquo;s features need: BEacon (which BEep, Home Assistant and robot groups also use) and AirPlay. Developer tools stop working. If Jibo doesn&rsquo;t finish starting up, or BEacon stops answering for 3 minutes, developer access turns back on so he can be fixed.</p>
         <p class="hint" id="advanced-security-status" role="status"></p>
     </div>
-    <p class="section-header">Remote access</p>
+    <h2 class="settings-group" id="group-app">BEacon</h2>
+    <p class="section-header">Appearance</p>
     <div class="setting-block">
-        <label class="unit-choice">
-            <input id="tailscale-enabled" type="checkbox" disabled>
-            <span>Reach Jibo from anywhere with Tailscale</span>
-        </label>
-        <p class="hint">Jibo joins your Tailscale network, so BEacon and BEep work away from home. Put the free Tailscale app on your phone and sign in with the same account. Only BEacon is shared, and its password still applies.</p>
-        <p class="hint" id="tailscale-status" role="status"></p>
-        <div class="form-row">
-            <a class="btn btn-primary" id="tailscale-sign-in" target="_blank" rel="noopener" hidden>Sign in to Tailscale</a>
-            <button class="btn" type="button" id="tailscale-sign-out" hidden>Sign out of Tailscale</button>
+        <p class="hint">Choose BEacon&rsquo;s appearance. System follows your device.</p>
+        <div class="store-switch settings-switch" id="appearance-choices" role="radiogroup" aria-label="BEacon appearance">
+            <span class="store-switch-slider" aria-hidden="true"></span>
+            <button class="store-switch-tab" type="button" role="radio" data-value="bright" aria-checked="false">Bright</button>
+            <button class="store-switch-tab" type="button" role="radio" data-value="system" aria-checked="true">System</button>
+            <button class="store-switch-tab" type="button" role="radio" data-value="dark" aria-checked="false">Dark</button>
         </div>
-    </div>
-    <p class="section-header">Camera streaming</p>
-    <div class="setting-block">
-        <label class="unit-choice">
-            <input id="camera-stream-enabled" type="checkbox" disabled>
-            <span>Allow camera streaming</span>
-        </label>
-        <p class="hint">Allow Home Assistant to start camera streaming. Turning this off stops any active stream.</p>
-        <p class="hint" id="camera-stream-setting-status" role="status"></p>
     </div>
     <p class="section-header">Advanced</p>
     <div class="setting-block">
         <p class="hint">Your own 5x1 Hub, where updates come from, motor repair, Jibo’s birthday and developer services.</p>
         <button class="btn" type="button" data-action="open-advanced">Advanced…</button>
     </div>
-
 </section>
 
 

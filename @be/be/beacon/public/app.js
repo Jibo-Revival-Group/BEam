@@ -535,6 +535,17 @@
         }).then(function () { input.disabled = false; });
     });
 
+    // More is grouped (Jibo, Chat, Connections, Privacy & security, BEacon); the pills at the top jump to each group.
+    (function () {
+        var jump = $('#settings-jump');
+        Array.prototype.forEach.call(document.querySelectorAll('#panel-etc .settings-group'), function (heading) {
+            var pill = el('button', 'settings-jump-pill', heading.textContent);
+            pill.type = 'button';
+            pill.addEventListener('click', function () { heading.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+            jump.appendChild(pill);
+        });
+    })();
+
     var tailscaleTimer = null;
     function showTailscale (data) {
         var input = $('#tailscale-enabled'), signIn = $('#tailscale-sign-in');
@@ -752,9 +763,9 @@
 
     function renderPersonCalendar (member, data) {
         var block = el('div', 'people-calendar');
-        block.appendChild(el('p', 'setting-title', 'iCal URL'));
+        block.appendChild(el('p', 'setting-title', 'Calendar link'));
         block.appendChild(el('p', 'hint',
-            'Private iCal URL for this person\'s personal report. A Google secret ICS address is a normal https link. The saved link is not shown again.'));
+            'Paste this person’s private calendar link, so their events are in their personal report. In Google Calendar it’s “Secret address in iCal format” under the calendar’s settings. For privacy, the link isn’t shown again after saving.'));
         block.appendChild(el('p', 'hint people-calendar-status', calendarStatusText(member, data)));
 
         var urlRow = el('div', 'setting-row');
