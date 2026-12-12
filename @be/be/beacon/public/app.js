@@ -1377,14 +1377,21 @@
         var nav = $('#tabs'), glider = $('#tab-glider'), tab = nav.querySelector('.tab.is-active');
         if (!tab || !tab.offsetWidth) { nav.classList.remove('has-glider'); return; }
         var from = parseFloat(glider.getAttribute('data-x')), distance = tab.offsetLeft - from;
-        // Springy: the CSS curve overshoots by a share of the distance; landing on an end tab stretches the dock that way.
+        // Springy: the CSS curve overshoots by a share of the distance; landing on an end tab stretches the dock's box with it.
         var visible = Array.prototype.filter.call(nav.querySelectorAll('.tab'), function (t) { return t.offsetWidth; });
         var toEdge = (distance > 0 && tab === visible[visible.length - 1]) || (distance < 0 && tab === visible[0]);
-        if (nav.classList.contains('has-glider') && toEdge && nav.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            var back = $('#dock-back'), stretch = 1 + Math.abs(distance) * 0.05 / nav.offsetWidth;
-            back.style.transformOrigin = distance > 0 ? 'left center' : 'right center';
-            back.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(' + stretch + ')', offset: 0.4 }, { transform: 'scaleX(1)' }],
-                { duration: 560, easing: 'ease-in-out' });
+        if (nav.classList.contains('has-glider') && toEdge && window.requestAnimationFrame) {
+            // The box's edge follows the selector frame by frame: it stretches only as far as the selector overshoots its spot.
+            var back = $('#dock-back'), right = distance > 0, end = performance.now() + 800, run = back.run = {};
+            back.style.transformOrigin = right ? 'left center' : 'right center';
+            var follow = function () {
+                var g = glider.getBoundingClientRect(), n = nav.getBoundingClientRect();
+                var spot = n.left + nav.clientLeft + tab.offsetLeft, past = right ? g.left - spot : spot - g.left;
+                if (back.run !== run) { return; } // a newer switch took over
+                back.style.transform = past > 0 ? 'scaleX(' + (1 + past / back.offsetWidth) + ')' : '';
+                if (performance.now() < end) { requestAnimationFrame(follow); } else { back.style.transform = ''; }
+            };
+            requestAnimationFrame(follow);
         }
         glider.setAttribute('data-x', tab.offsetLeft);
         glider.style.width = tab.offsetWidth + 'px';
