@@ -1372,6 +1372,16 @@
         loader().catch(reportError);
     }
 
+    // The dock's selection is one pill that slides from the old tab to the new one.
+    function placeGlider () {
+        var nav = $('#tabs'), glider = $('#tab-glider'), tab = nav.querySelector('.tab.is-active');
+        if (!tab || !tab.offsetWidth) { nav.classList.remove('has-glider'); return; }
+        glider.style.width = tab.offsetWidth + 'px';
+        glider.style.transform = 'translateX(' + tab.offsetLeft + 'px)';
+        if (!nav.classList.contains('has-glider')) { void glider.offsetWidth; nav.classList.add('has-glider'); } // first placement doesn't slide in from the left
+    }
+    window.addEventListener('resize', placeGlider);
+
     function showPanel (name) {
         if (name === 'themes' || name === 'skills') { name = 'store'; }
         if (!loaders[name]) { name = 'status'; }
@@ -1387,6 +1397,7 @@
         for (var p = 0; p < panels.length; p++) {
             panels[p].classList.toggle('is-active', panels[p].id === 'panel-' + name);
         }
+        placeGlider();
         if (location.hash.slice(1) !== name) { location.hash = name; }
         refreshPanel(name);
     }
