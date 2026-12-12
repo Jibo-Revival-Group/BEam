@@ -79,7 +79,7 @@ function hostname () {
 function spawn () {
     if (child || !enabled()) { return; }
     // A copy left from before BEacon restarted would hold the same state; stop it first.
-    try { childProcess.execSync('pkill -f "' + NAME + ' -dir"', { stdio: 'ignore' }); } catch (err) {}
+    try { childProcess.execFileSync('pkill', ['-f', NAME + ' -dir'], { stdio: 'ignore' }); } catch (err) {} // no shell: its own command line would match
     const proc = childProcess.spawn(binary(), ['-dir', path.join(dir(), 'state'), '-hostname', hostname(), '-status', statusFile()], { stdio: 'ignore' });
     child = proc;
     proc.on('error', err => { lastError = err.message; });
@@ -114,7 +114,7 @@ function setEnabled (on) {
 /** Signs Jibo out of the tailnet: forgets its Tailscale identity, then (if still on) asks for a new sign-in. */
 function signOut () {
     stop();
-    try { childProcess.execSync('rm -rf "' + path.join(dir(), 'state') + '"', { stdio: 'ignore' }); } catch (err) {}
+    try { childProcess.execFileSync('rm', ['-rf', path.join(dir(), 'state')], { stdio: 'ignore' }); } catch (err) {}
     return start().then(status);
 }
 
