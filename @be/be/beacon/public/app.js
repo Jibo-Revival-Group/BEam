@@ -195,18 +195,6 @@
             if (!links.childNodes.length) { links.textContent = 'No address found on this network'; }
             cards.appendChild(stat('Open BEacon at', links, true));
 
-            var dl = $('#status-paths');
-            dl.innerHTML = '';
-            var rows = [
-                ['App folder', data.paths.beRoot],
-                ['Skills folder', data.paths.skillsRoot],
-                ['Photos folder', data.paths.photosDir + (data.paths.photosDirExists ? '' : '  (missing)')],
-                ['BEacon data', data.paths.dataDir]
-            ];
-            rows.forEach(function (row) {
-                dl.appendChild(el('dt', null, row[0]));
-                dl.appendChild(el('dd', null, row[1]));
-            });
             return data;
         }).catch(function (err) {
             setLive(false);

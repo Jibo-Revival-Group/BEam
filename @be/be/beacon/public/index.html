@@ -51,13 +51,6 @@
 <section class="panel is-active" id="panel-status">
     <p class="section-header">About</p>
     <div class="cards" id="status-cards"></div>
-    <details class="advanced" id="status-advanced">
-        <summary>Advanced</summary>
-        <div class="card">
-            <p class="section-header" style="margin-top:10px;">Folders</p>
-            <dl class="kv" id="status-paths"></dl>
-        </div>
-    </details>
 </section>
 
 <section class="panel" id="panel-photos">
@@ -196,8 +189,6 @@
         <div class="form-row"><button class="btn btn-primary" type="button" id="jibosync-now">Find robots</button> <button class="btn" type="button" id="jibosync-leave" hidden>Leave group</button></div>
         <p class="hint" id="jibosync-status" role="status" aria-live="polite"></p>
     </div>
-    <p class="section-header">Services</p>
-    <div class="card"><p class="hint">For developers: see what&rsquo;s running inside Jibo and open each part&rsquo;s built-in tools.</p><a class="btn btn-primary" href="/services.html">Open Services</a></div>
     <p class="section-header">Main Menu</p>
     <div class="card"><p class="hint">Arrange skills and customize folders on Jibo’s main menu.</p><a class="btn btn-primary" href="#menu">Edit Main Menu</a></div>
     <!-- Hidden for now (Zane, 3.2.0-r2): the setting still works through /api/language. -->
@@ -416,6 +407,10 @@
         <p class="hint">The day Jibo says he was first powered up.</p>
         <input id="robot-birthday" type="date" aria-label="Jibo’s birthday">
         <div class="modal-actions"><button class="btn btn-primary" type="button" data-action="save-robot-birthday">Save birthday</button></div>
+
+        <p class="section-header">Services</p>
+        <p class="hint">For developers: see what&rsquo;s running inside Jibo and open each part&rsquo;s built-in tools.</p>
+        <div class="modal-actions"><a class="btn btn-primary" href="/services.html">Open Services</a></div>
 
         <div class="modal-actions">
             <button class="btn btn-flat" type="button" data-action="close-advanced">Close</button>

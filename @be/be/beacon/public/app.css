@@ -431,22 +431,7 @@ main.is-store { max-width: none; width: 100%; margin: 0; padding: 0 12px 32px; }
 }
 .stat .value a:hover { text-decoration: underline; }
 
-dl.kv {
-    display: grid;
-    grid-template-columns: minmax(110px, auto) 1fr;
-    gap: 8px 16px;
-    margin: 0;
-    padding: 8px 0 0;
-    font-size: 13px;
-}
 
-dl.kv dt { color: var(--steel); font-weight: 600; }
-dl.kv dd {
-    margin: 0;
-    word-break: break-all;
-    color: var(--text);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-}
 
 .list { list-style: none; margin: 0; padding: 0; font-size: 13px; }
 .list li {
@@ -459,39 +444,10 @@ dl.kv dd {
 .list li:first-child { border-top: 0; }
 .list li > * + * { margin-left: 8px; }
 
-details.advanced {
-    margin-top: 10px;
-}
 
-details.advanced > summary {
-    list-style: none;
-    cursor: pointer;
-    color: var(--steel);
-    font-size: 15px;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    padding: 24px 4px 12px;
-    user-select: none;
-}
 
-details.advanced > summary::-webkit-details-marker { display: none; }
 
-details.advanced > summary::after {
-    content: "";
-    display: inline-block;
-    width: 14px;
-    height: 14px;
-    margin-left: 8px;
-    vertical-align: -2px;
-    background-color: currentColor;
-    -webkit-mask: url("icons/material/chevron_right.svg") center / contain no-repeat;
-    mask: url("icons/material/chevron_right.svg") center / contain no-repeat;
-    transform: rotate(90deg);
-    opacity: 0.7;
-}
 
-details.advanced[open] > summary::after { transform: rotate(-90deg); }
 
 /* ---------------------------------------------------------------- buttons */
 
@@ -1382,7 +1338,6 @@ a.details-developer-name:hover { text-decoration: underline; }
 .unit-choices > * { margin: 0; }
 :is(.setting-block, .card, .modal-box, .theme-details-card, #login) > :is(.btn, .form-row, .unit-choice, .unit-choices, input, select, textarea, label, details, .store-switch)
     + :is(.btn, .form-row, .unit-choice, .unit-choices, input, select, textarea, label, details, .store-switch) { margin-top: 12px; }
-details.advanced { margin-top: 16px; }
 @media (max-width: 480px) { .toolbar-logo { height: 32px; margin-right: 8px; } .toolbar-title { font-size: 18px; } }
 /* Description text right under a control (a checkbox pill, row or button) gets the same 12px. */
 :is(.setting-block, .card, .modal-box, #login) > :not(.hint):not(.section-header) + .hint { padding-top: 12px; }
