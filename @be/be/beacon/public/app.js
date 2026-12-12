@@ -1381,9 +1381,9 @@
         var visible = Array.prototype.filter.call(nav.querySelectorAll('.tab'), function (t) { return t.offsetWidth; });
         var toEdge = (distance > 0 && tab === visible[visible.length - 1]) || (distance < 0 && tab === visible[0]);
         if (nav.classList.contains('has-glider') && toEdge && nav.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            var stretch = 1 + Math.abs(distance) * 0.12 / nav.offsetWidth;
-            nav.style.transformOrigin = distance > 0 ? 'left center' : 'right center';
-            nav.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(' + stretch + ')', offset: 0.4 }, { transform: 'scaleX(1)' }],
+            var back = $('#dock-back'), stretch = 1 + Math.abs(distance) * 0.05 / nav.offsetWidth;
+            back.style.transformOrigin = distance > 0 ? 'left center' : 'right center';
+            back.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(' + stretch + ')', offset: 0.4 }, { transform: 'scaleX(1)' }],
                 { duration: 560, easing: 'ease-in-out' });
         }
         glider.setAttribute('data-x', tab.offsetLeft);
