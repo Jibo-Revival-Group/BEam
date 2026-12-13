@@ -25,7 +25,17 @@ server.listen(0, '127.0.0.1', function () {
         ['POST', { Origin: self }, 404],
         ['POST', { Referer: self + '/' }, 404],
         ['POST', {}, 404],
-        ['GET', { Origin: 'http://evil.example' }, 404]
+        ['GET', { Origin: 'http://evil.example' }, 404],
+        // DNS rebinding: names an outside website could own are refused, even same-origin.
+        ['GET', { Host: 'evil.example:8123' }, 403],
+        ['POST', { Host: 'evil.example', Origin: 'http://evil.example' }, 403],
+        ['GET', { Host: '192.168.7.168.evil.example' }, 403],
+        ['GET', { Host: '192.168.7.168:8123' }, 404],
+        ['GET', { Host: '[fd7a:115c:a1e0::1]:8123' }, 404],
+        ['GET', { Host: 'auburn-motor-salad-angora.local' }, 404],
+        ['GET', { Host: 'auburn-motor-salad-angora' }, 404],
+        ['GET', { Host: 'auburn-motor-salad-angora.tail1234.ts.net' }, 404],
+        ['GET', { Host: 'jibo.lan' }, 404]
     ];
     cases.reduce(function (chain, c) {
         return chain.then(function () { return send(c[0], c[1]); }).then(function (res) {

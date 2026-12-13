@@ -585,6 +585,13 @@ function crossSite (req) {
     return !match || match[1].toLowerCase() !== String(req.headers.host || '').toLowerCase();
 }
 
+// DNS rebinding: a web page can point its own name at Jibo's address and then use BEacon as its own site. Answer only
+// names no outside website can own: IP addresses, single labels, .local, the tailnet's .ts.net and home-router suffixes.
+function foreignHost (req) {
+    const host = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, '');
+    return !!host && !/^(\[[0-9a-f:.]+\]|\d+\.\d+\.\d+\.\d+|[^.]+|.+\.(local|ts\.net|lan|home|home\.arpa|internal|localdomain))\.?$/.test(host);
+}
+
 // What answers without a BEacon password: robot discovery (BEep, BEetle), the login itself, JiboSync's
 // robot-to-robot calls (lanOnly, checked by cluster id) and Jibo's own skills on this robot.
 // Home Assistant pairing still needs a Yes on Jibo's screen, and setup only reports the robot's name.
@@ -621,6 +628,11 @@ function requestHandler (req, res) {
     }
 
     const method = req.method === 'HEAD' ? 'GET' : req.method;
+    if (foreignHost(req)) {
+        req.resume();
+        handleError(res, fail('Open BEacon at Jibo\'s IP address or ' + require('os').hostname() + '.local.', 403));
+        return;
+    }
     if (method !== 'GET' && crossSite(req)) {
         req.resume();
         handleError(res, fail('Cross-site requests are not allowed', 403));
