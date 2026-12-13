@@ -33188,7 +33188,8 @@ class RecipeSkill extends be_framework_1.BeSkill {
             this.flow = null;
         }
         this.blackboard = null;
-        done();
+        // Remove our views before Be deletes this skill's asset cache, or the face renders destroyed textures and resets.
+        jibo.face.views.changeView({ removeAll: true, leaveEmpty: true }, () => done(), () => done());
     }
     subscribeSwipeDown() {
         try {
