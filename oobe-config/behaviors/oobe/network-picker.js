@@ -2,7 +2,7 @@
 
 // 5x1: OOBE picks Wi-Fi on the robot's screen instead of scanning a QR code from Jibo Inc's retired app.
 // Same networks (SSM /get_scan_results), colours, keyboard layout and keys as Settings › New Wi-Fi
-// (@be/be/skills/settings/wifi-keyboard.js), drawn as a DOM layer over the OOBE canvas so this skill
+// (@be/be/keyboard.js), drawn as a DOM layer over the OOBE canvas so this skill
 // keeps working on its own.
 
 const FONT = '"Proxima Nova Soft", sans-serif';

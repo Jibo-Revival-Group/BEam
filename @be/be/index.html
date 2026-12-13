@@ -39,6 +39,7 @@
           console.log('[Be] loading - boot require Be - ' + bootMs() + ' MS');
           const registry = require('./skill-registry');
           let be = new Be();
+          be.keyboard = require('./keyboard'); // shared on-screen keyboard for every skill (docs/custom-skills.md)
           console.log('[Be] loading - boot Be construct - ' + bootMs() + ' MS');
           registry.install(be);
           console.log('[Be] loading - boot skill-registry - ' + bootMs() + ' MS');

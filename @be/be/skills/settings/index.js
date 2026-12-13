@@ -1913,7 +1913,7 @@ class WiFi {
         this.currentView.signalIndicator.children[strength].visible = true;
     }
     // 5x1: New Wi-Fi lists nearby networks (SSM /get_scan_results) and asks for the password on
-    // JiboTube's keyboard; "Scan a QR code" keeps the original QR flow.
+    // the shared keyboard (be.keyboard); "Scan a QR code" keeps the original QR flow.
     changeWiFi() {
         this._showNetworkList();
     }
@@ -1976,12 +1976,14 @@ class WiFi {
             };
             if (!net.secure) { join(''); return; }
             let keyboard;
-            try { keyboard = require(require('path').join(__dirname, 'wifi-keyboard')); }
+            try { keyboard = require(require('path').join(__dirname, '../../keyboard')); }
             catch (err) { this.log.error('Wi-Fi keyboard unavailable', err); this._showInstructions(); return; }
-            const back = () => jibo.face.views.changeView({ removeTo: 'wifiNewList' }, null, null, (view) => this._bindNetworkList(view, networks));
-            this.currentView = keyboard.show({ views: jibo.face.views, PIXI: PIXI, ssid: net.ssid, onJoin: join, onBack: back });
-            this.currentView.on(jibo.face.views.LOADED, () => { this.currentView.swipeDownActions = BACKTIONS; });
-            this.currentView.on(BACK, back);
+            // 8-63 characters: WPA passphrase length.
+            keyboard.open({ prompt: 'Password for ' + net.ssid, placeholder: 'Password', min: 8, max: 63 }).then((password) => {
+                const view = jibo.face.views.currentView;
+                if (password !== null) join(password);
+                else if (view && view.id === 'wifiNewList') this._bindNetworkList(view, networks);
+            });
         });
     }
     _showInstructions() {

@@ -1,5 +1,5 @@
 'use strict';
-// Copied verbatim from JiboTube (jibotube/draw.js) for the Wi-Fi password keyboard.
+// Copied verbatim from JiboTube (jibotube/draw.js) for the on-screen keyboard (keyboard.js).
 
 // Rect-only vector drawing for the archived renderer. Its rounded-geometry
 // paths (arcs, circles, rounded rectangles) are unreliable on the robot, so

@@ -203,6 +203,24 @@ The path must stay inside the skill. A script that throws on start is logged
 and skipped; it does not affect Jibo or other skills. Incompatible skills do
 not start.
 
+## On-screen keyboard
+
+`be.keyboard.open(options)` shows Jibo's keyboard (the one in Settings › Wi-Fi)
+full screen on black, with a text field and an optional white prompt above it.
+It returns a promise of the typed text, or `null` if the user swipes down or the
+skill is closed meanwhile. Your own view is current again when it resolves.
+
+```js
+if (global.be && be.keyboard) {   // older BEam has no keyboard
+    be.keyboard.open({ prompt: 'Search', placeholder: 'Song or artist', text: lastSearch })
+        .then((text) => { if (text !== null) search(text); });
+}
+```
+
+Options, all optional: `prompt` (text above the field), `placeholder` (grey, shown
+while the field is empty), `text` (already typed), `min`/`max` (length limits;
+Done is disabled below `min`, `max` defaults to 63).
+
 ## Persistence and failures
 
 Robot data lives outside the BEam distribution:
