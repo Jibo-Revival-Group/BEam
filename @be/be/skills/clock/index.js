@@ -9335,9 +9335,12 @@ module.exports = function (blackboard, notepad, result, emitter) {
                 'options': {
                     'mimPath': 'mims/AlarmTimer_Info.mim',
                     'getPromptData': () => {
+                        // Alarm prompts say ${promptTime.prefixOnAt()} ("at 6:15 PM"), so keep that method next to the text.
+                        const time = blackboard.alarmTimer.promptTime;
+                        const text = time.toString({ weeHoursAreTonight: true });
                         return {
                             domain: blackboard.alarmTimer._domain,
-                            promptTime: blackboard.alarmTimer.promptTime.toString({ weeHoursAreTonight: true })
+                            promptTime: { toString: () => text, prefixOnAt: () => (time.prefixOnAt ? time.prefixOnAt({ weeHoursAreTonight: true }) : 'at ' + text) }
                         };
                     },
                     'onStatus': status => {
