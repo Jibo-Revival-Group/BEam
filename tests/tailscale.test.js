@@ -23,7 +23,7 @@ function load(url) {
 
 function get(server, pathname, headers) {
     return new Promise(function (resolve, reject) {
-        http.get({ host: '127.0.0.1', port: server.address().port, path: pathname, headers: headers || {} }, function (res) {
+        http.get({ host: '127.0.0.1', port: server.address().port, path: pathname, headers: headers || {}, agent: false }, function (res) {
             res.resume(); res.on('end', function () { resolve(res.statusCode); });
         }).on('error', reject);
     });
@@ -58,6 +58,15 @@ host.listen(0, '127.0.0.1', function () {
             return get(server, '/api/jibosync/info', visitor);
         }).then(function (code) {
             assert.strictEqual(code, 403, 'JiboSync only answers robots on the Wi-Fi');
+            return get(server, '/api/advanced-security', { 'X-Beacon-Tailnet': '1', 'X-Forwarded-For': 'fd7a:115c:a1e0::1234:5678' });
+        }).then(function (code) {
+            assert.strictEqual(code, 401, 'a tailnet visitor over IPv6 needs the password too');
+            return get(server, '/api/jibosync/info', { 'X-Beacon-Tailnet': '1', 'X-Forwarded-For': 'fd7a:115c:a1e0::1234:5678' });
+        }).then(function (code) {
+            assert.strictEqual(code, 403, 'and is not on the Wi-Fi');
+            return get(server, '/api/advanced-security', { 'X-Beacon-Tailnet': '1', 'X-Forwarded-For': '127.0.0.1' });
+        }).then(function (code) {
+            assert.strictEqual(code, 401, 'a proxied visitor never counts as loopback');
             server.close(); host.close();
             console.log('tailscale tests passed');
         });

@@ -509,7 +509,7 @@ function get () { instance = instance || create(); return instance; }
 /** Peer endpoints answer only to this Wi-Fi (private and link-local addresses). */
 function isLanAddress (address) {
     const a = String(address || '').replace(/^::ffff:/, '');
-    return /^(10\.|192\.168\.|169\.254\.|127\.)/.test(a) || /^172\.(1[6-9]|2\d|3[01])\./.test(a) || a === '::1' || /^f[cde]/i.test(a);
+    return /^(10\.|192\.168\.|169\.254\.|127\.)/.test(a) || /^172\.(1[6-9]|2\d|3[01])\./.test(a) || a === '::1' || (/^f[cde]/i.test(a) && !/^fd7a:115c:a1e0:/i.test(a)); // not tailnet visitors
 }
 
 module.exports = {

@@ -602,8 +602,11 @@ function allowed (req, key) { return OPEN.indexOf(key) !== -1 || loopback(req) |
 function requestHandler (req, res) {
     // beacon-tailnet (lib/tailscale.js) proxies each tailnet visitor on its own loopback socket, naming them in
     // X-Forwarded-For: treat the request as theirs, so the password, JiboSync's Wi-Fi-only check and Home Assistant apply.
-    const visitor = loopback(req) && req.headers['x-beacon-tailnet'] && String(req.headers['x-forwarded-for'] || '');
-    if (visitor && /^100\.\d+\.\d+\.\d+$/.test(visitor)) { Object.defineProperty(req.socket, 'remoteAddress', { value: visitor, configurable: true }); }
+    // Tailnet addresses are IPv4 100.x or IPv6 fd7a:115c:a1e0::/48; anything else counts as no address, never as loopback.
+    if (loopback(req) && req.headers['x-beacon-tailnet']) {
+        const visitor = String(req.headers['x-forwarded-for'] || '');
+        Object.defineProperty(req.socket, 'remoteAddress', { value: /^(100\.\d+\.\d+\.\d+|fd7a:115c:a1e0:[0-9a-f:]+)$/i.test(visitor) ? visitor : '', configurable: true });
+    }
     // Hand-rolled rather than url.parse(): this also has to run on the
     // robot's Node 6, which predates the WHATWG URL parser.
     const raw = req.url || '/';
