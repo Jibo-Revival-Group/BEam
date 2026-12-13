@@ -8,7 +8,7 @@ const EventEmitter = require('events');
 const views = { ActionData: { CALLBACK: 'callback' }, GESTURE: { SWIPE_DOWN: 'swipeDown' }, LOADED: 'loaded', CLOSED: 'closed',
     stack: [{ id: 'under' }] };
 function graphics() { return new Proxy({}, { get: (t, k, g) => () => g }); }  // every Graphics call is chainable
-global.PIXI = { Graphics: graphics };
+global.PIXI = { Graphics: graphics, Sprite: { fromImage: () => ({}) } };
 views.createView = (type, config) => {
     const view = new EventEmitter();
     view.id = config.viewConfig.id;
@@ -67,7 +67,7 @@ const text = () => views.currentView.components.text;
     assert.strictEqual(text().text, 'catt q');
     press('clear');
     assert.strictEqual(text().text, 'Type a video', 'placeholder when empty');
-    assert.strictEqual(text().style.fill, '#a2bec7', 'placeholder is grey');
+    assert.strictEqual(text().style.fill, '#828191', 'placeholder is grey');
     press('key2_2');                                          // c
     await new Promise((r) => setTimeout(r, 5));               // ready callback adds the swipe action
     press('keyGo');

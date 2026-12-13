@@ -166,6 +166,18 @@ const ICONS = {
         line(g, x + s * 0.48, y + s * 0.34, x + s * 0.78, y + s * 0.66, w);
         line(g, x + s * 0.78, y + s * 0.34, x + s * 0.48, y + s * 0.66, w);
     },
+    // Shift: a hollow arrow (the filled one is shiftOn), as on a phone keyboard.
+    shift(g, x, y, s) {
+        const p = [0.5, 0.08, 0.92, 0.52, 0.7, 0.52, 0.7, 0.9, 0.3, 0.9, 0.3, 0.52, 0.08, 0.52], w = Math.max(3, s * 0.08);
+        for (let i = 0; i < p.length; i += 2) {
+            const j = (i + 2) % p.length;
+            line(g, x + s * p[i], y + s * p[i + 1], x + s * p[j], y + s * p[j + 1], w);
+        }
+    },
+    shiftOn(g, x, y, s) {
+        polygon(g, [x + s * 0.5, y + s * 0.04, x + s * 0.96, y + s * 0.54, x + s * 0.73, y + s * 0.54, x + s * 0.73, y + s * 0.94,
+            x + s * 0.27, y + s * 0.94, x + s * 0.27, y + s * 0.54, x + s * 0.04, y + s * 0.54]);
+    },
     heart(g, x, y, s) {
         disc(g, x + s * 0.31, y + s * 0.36, s * 0.22); disc(g, x + s * 0.69, y + s * 0.36, s * 0.22);
         polygon(g, [x + s * 0.1, y + s * 0.44, x + s * 0.9, y + s * 0.44, x + s * 0.5, y + s * 0.9]);
@@ -197,4 +209,15 @@ function roundedRect(g, x, y, w, h, r, color, alpha) {
     }
     g.endFill();
 }
-module.exports = { ICONS, icon, polygon, roundedRect, disc, ring, line, box };
+// Jibo's action-button arc: a circular arc whose chord runs from (x1, y1) to (x2, y1), peaking `rise` above it.
+function arc(g, x1, x2, y1, rise, width, color) {
+    const half = (x2 - x1) / 2, r = (half * half + rise * rise) / (2 * rise), cx = x1 + half, cy = y1 - rise + r;
+    const a0 = Math.asin(half / r), steps = 28;
+    g.lineStyle(0, 0, 0).beginFill(color, 1);
+    for (let i = 0; i < steps; i++) {
+        const t1 = -a0 + 2 * a0 * i / steps, t2 = -a0 + 2 * a0 * (i + 1) / steps;
+        line(g, cx + r * Math.sin(t1), cy - r * Math.cos(t1), cx + r * Math.sin(t2), cy - r * Math.cos(t2), width);
+    }
+    g.endFill();
+}
+module.exports = { ICONS, icon, polygon, roundedRect, disc, ring, line, box, arc };
