@@ -8,10 +8,10 @@ const draw = require('./keyboard-draw');
 const path = require('path');
 
 // Jibo's own look (the stock action buttons on Yes/No and Settings screens): navy plates with a thin
-// blue rim, the cyan arc, white Proxima Nova Soft glyphs, Proxima Nova Light captions, stock action icons.
+// blue rim, white Proxima Nova Soft glyphs, Proxima Nova Light captions, stock action icons.
 const FONT = 'Proxima Nova Soft', LIGHT = 'Proxima Nova Light';
 const COLOR = { bg: 0x000000, key: 0x101C33, keyAlt: 0x0A1222, keyDown: 0x1D3358, rim: 0x2A4561, rimDown: 0x7BC6EA,
-    arc: 0x7BC6EA, confirm: 0xA3FF4A, text: 0xFFFFFF, text3: 0x828191 };
+    text: 0xFFFFFF, text3: 0x828191 };
 const TYPE = { title: 46, field: 44, letter: 70, caption: 36 };
 const ICONS = path.join(__dirname, 'node_modules/jibo/resources/actionIcons/');
 const LETTERS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
@@ -109,12 +109,12 @@ function open(options) {
     const spaceX = LEFT + SIDE + KEYS.gap, spaceW = W - SIDE - GO - 2 * KEYS.gap;
     button('keySpace', spaceX, SPECIAL_Y, spaceW, SPECIAL_H, () => ({ style: 'key' }), () => update('space'));
     label('keySpaceText', spaceX + spaceW / 2, SPECIAL_Y + SPECIAL_H / 2, spaceW - 24, 'space', TYPE.caption, COLOR.text, 'center', false, LIGHT);
-    // Done is a Jibo confirm button: the arc in confirm green over the stock OK check.
-    button('keyGo', LEFT + W - GO, SPECIAL_Y, GO, SPECIAL_H, () => ({ style: 'key', sprite: 'ok', arc: COLOR.confirm, disabled: !ready() }),
+    // Done: the stock OK check beside its caption, rim lit once the text is long enough.
+    button('keyGo', LEFT + W - GO, SPECIAL_Y, GO, SPECIAL_H, () => ({ style: 'key', sprite: 'ok', lit: ready(), disabled: !ready() }),
         () => { if (ready()) close(state.text); });
-    label('keyGoText', LEFT + W - GO / 2 + 30, SPECIAL_Y + SPECIAL_H / 2 + 6, GO - 110, 'Done', TYPE.caption, COLOR.text, 'center', false, LIGHT);
+    label('keyGoText', LEFT + W - GO / 2 + 30, SPECIAL_Y + SPECIAL_H / 2, GO - 110, 'Done', TYPE.caption, COLOR.text, 'center', false, LIGHT);
 
-    // A key is a Jibo action-button plate: rim, navy face, optional arc, then a drawn glyph or a stock icon.
+    // A key is a Jibo action-button plate: rim, navy face, then a drawn glyph or a stock icon.
     function paint(id) {
         const b = buttons[id], g = shapes[id];
         if (!b || !g) return;
@@ -123,13 +123,12 @@ function open(options) {
         g.clear();
         draw.roundedRect(g, 0, 0, w, h, r, down || look.lit ? COLOR.rimDown : COLOR.rim, 1);
         draw.roundedRect(g, 2, 2, w - 4, h - 4, r - 2, face, 1);
-        if (look.arc) draw.arc(g, 34, w - 34, 30, 20, 3, look.disabled ? COLOR.rim : look.arc);
         if (look.icon) draw.icon(g, look.icon, w / 2 - 24, h / 2 - 24, 48, COLOR.text);
         const icon = sprites[id];
         if (icon) {
             const s = Math.round(h * 0.82);
             icon.width = icon.height = s;
-            icon.x = look.arc ? 22 : (w - s) / 2; icon.y = (h - s) / 2 + (look.arc ? 6 : 0);
+            icon.x = id === 'keyGo' ? 22 : (w - s) / 2; icon.y = (h - s) / 2;
             icon.alpha = look.disabled ? 0.35 : 1;
         }
     }
