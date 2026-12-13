@@ -3,7 +3,7 @@
 // Shortcut shade: drag down from the top third of the eye screen and a card follows your
 // finger, like Android's notification shade, filling at most the top half. Behind it the
 // eye stays, blurred and dimmed. The card has a status line (volume, clock, IP, battery)
-// and Wi-Fi, Bluetooth (an on/off toggle), Settings and a favorite skill chosen in BEacon. Drag it back up, tap below
+// and Wi-Fi, Bluetooth and Do Not Disturb (on/off toggles), Settings and a favorite skill chosen in BEacon. Drag it back up, tap below
 // it, or leave it 20 s untouched to put it away. Drawn in PIXI on the eye view itself.
 const path = require('path');
 const jibo = require('jibo');
@@ -96,6 +96,7 @@ class Shortcuts {
         const items = [
             { icon: settingsIcon('menu/icons/wifi.png'), color: GRAY, go: () => this.go('@be/settings', { nlu: { intent: 'wifiStatus', entities: {} } }) },
             { icon: path.join(SKILLS, 'bluetooth/rune.png'), color: GRAY, label: 'Bluetooth', bluetooth: true, go: () => this.toggleBluetooth() },
+            { icon: path.join(__dirname, 'res/dnd.png'), color: GRAY, label: 'Do Not Disturb', go: () => this.toggleDnd() },
             { icon: path.join(SKILLS, 'main-menu/resources/icons/settings.png'), color: GRAY, label: 'Settings', go: () => this.go('@be/settings', { nlu: { intent: 'menu', entities: {} } }) }
         ];
         if (favorite) items.push({ icon: favorite.iconSrc, color: favorite.colors[0], label: short(favorite.label, 12), go: () => this.go('@be/main-menu', { intent: 'shortcut', destination: favorite.id }) });
@@ -114,6 +115,7 @@ class Shortcuts {
         });
         this.wifiItem = items[0];
         this.bluetoothItem = items[1];
+        this.dndItem = items[2];
         // Volume slider, shown in place of the buttons after tapping the volume.
         const box = this.sliderBox = new PIXI.Container(); box.visible = false; card.addChild(box);
         this.slider = new PIXI.Graphics(); box.addChild(this.slider);
@@ -194,6 +196,13 @@ class Shortcuts {
         require('../../beacon/lib/bluetooth').setEnabled(!this.bluetooth).then(done, error => { this.log.warn('Bluetooth switch failed', error); done(); });
     }
 
+    // Do Not Disturb: blue when on; Be then skips surprises, proactive greetings and proactive cloud launches.
+    toggleDnd() {
+        const dnd = require('../../beacon/lib/dnd');
+        try { dnd.set(!dnd.get()); } catch (error) { this.log.warn('Do Not Disturb switch failed', error); }
+        this.render();
+    }
+
     // The card slides down from above; blur and dimming follow how far it is out.
     place(offset) {
         this.offset = offset;
@@ -251,6 +260,7 @@ class Shortcuts {
             bt.paint(this.bluetooth ? BLUE : GRAY);
             bt.caption.text = this.bluetoothBusy ? (this.bluetooth ? 'Turning off…' : 'Turning on…') : this.bluetooth === null ? 'Unavailable' : 'Bluetooth';
         }
+        if (this.dndItem) this.dndItem.paint(require('../../beacon/lib/dnd').get() ? BLUE : GRAY);
         if (this.mode === 'volume' && !(this.drag && this.drag.slider)) this.drawSlider(volume);
     }
 }

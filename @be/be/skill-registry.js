@@ -581,6 +581,10 @@ function install (be) {
 
         jibo.globalEvents.skillRelaunch.removeAllListeners();
         jibo.globalEvents.skillRelaunch.on((data) => {
+            if (require('./beacon/lib/dnd').silences(data)) {
+                log(be).info('Do Not Disturb: dropped proactive launch of', data.match.skillID);
+                return;
+            }
             const skillName = data.match.skillID;
             let skill;
             try {
@@ -594,6 +598,11 @@ function install (be) {
 
         jibo.action.setSkillSwitchHandler((skillName, skillData) => {
             return new Promise((resolve) => {
+                if (require('./beacon/lib/dnd').silences(skillData)) {
+                    log(be).info('Do Not Disturb: dropped proactive switch to', skillName);
+                    resolve(jibo.action.types.Status.FAILED);
+                    return;
+                }
                 let skill;
                 try {
                     skill = prepareForOpen(be, skillName);
