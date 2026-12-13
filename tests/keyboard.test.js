@@ -67,7 +67,7 @@ const text = () => views.currentView.components.text;
     assert.strictEqual(text().text, 'catt q');
     press('clear');
     assert.strictEqual(text().text, 'Type a video', 'placeholder when empty');
-    assert.strictEqual(text().style.fill, '#828191', 'placeholder is grey');
+    assert.strictEqual(text().style.fill, '#6e6e80', 'placeholder is grey');
     press('key2_2');                                          // c
     await new Promise((r) => setTimeout(r, 5));               // ready callback adds the swipe action
     press('keyGo');

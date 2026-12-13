@@ -5,23 +5,20 @@
 // Shift and a second symbol page because passwords are case-sensitive and use more symbols.
 const draw = require('./keyboard-draw');
 
-const path = require('path');
-
-// Jibo's own look (the stock action buttons on Yes/No and Settings screens): navy plates with a thin
-// blue rim, white Proxima Nova Soft glyphs, Proxima Nova Light captions, stock action icons.
-const FONT = 'Proxima Nova Soft', LIGHT = 'Proxima Nova Light';
-const COLOR = { bg: 0x000000, key: 0x101C33, keyAlt: 0x0A1222, keyDown: 0x1D3358, rim: 0x2A4561, rimDown: 0x7BC6EA,
-    text: 0xFFFFFF, text3: 0x828191 };
-const TYPE = { title: 46, field: 44, letter: 70, caption: 36 };
-const ICONS = path.join(__dirname, 'node_modules/jibo/resources/actionIcons/');
+// Jibo's own look, from Clock's timer screens: black, big bold white Proxima Nova Soft, the stopwatch's
+// slate gradient for the keys, Jibo cyan (the timer chevrons) for controls, lavender grey for hints.
+const FONT = 'Proxima Nova Soft';
+const COLOR = { bg: 0x000000, key: [0x2C2A39, 0x3E3D50], keyAlt: [0x17161F, 0x22212D], keyDown: [0x4A4A5D, 0x6B6986],
+    go: [0x00D4F0, 0x0096C8], ring: 0x00D4F0, text: 0xFFFFFF, text3: 0x6E6E80, accent: 0x00D4F0, dark: 0x0B0B12 };
+const TYPE = { title: 60, field: 48, letter: 64, caption: 38 };
 const LETTERS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 const SYMBOLS = ['1234567890', '-/:;()&@"', '.,?!\'#+'];
 const MORE = ['[]{}#%^*+=', '_\\|~<>$€£', '.,?!\'`•'];
 const LEFT = 26, W = 1228;
-const KEYS = { y: [224, 332, 440], h: 96, w: 112, gap: 12, r: 20 };
+const KEYS = { y: [224, 332, 440], h: 96, w: 112, gap: 12, r: 28 };
 KEYS.start = [LEFT, LEFT + (KEYS.w + KEYS.gap) / 2, LEFT + 1.5 * (KEYS.w + KEYS.gap)];
 const SPECIAL_Y = 548, SPECIAL_H = 104, SIDE = KEYS.start[2] - KEYS.start[0] - KEYS.gap, GO = 300;
-const PROMPT_Y = 54;
+const PROMPT_Y = 52;
 const FIELD = { x: LEFT, y: 104, w: W, h: 96 };
 const LIFT = 6; // Proxima's line box sits low: raise centred glyphs so their ink is optically centred
 const MAX = 63; // default length limit; also the longest WPA passphrase
@@ -60,16 +57,16 @@ function open(options) {
     const min = options.min || 0, max = options.max || MAX;
     const placeholder = options.placeholder ? String(options.placeholder) : '';
     let state = { text: String(options.text || '').slice(0, max), shift: false, symbols: false, more: false };
-    const components = [], buttons = {}, shapes = {}, sprites = {};
+    const components = [], buttons = {}, shapes = {};
     let pressed = '', view = null, result = null, closing = false, settle = null;
     const done = new Promise((resolve) => { settle = resolve; });
     const finish = () => settle(result); // a promise settles once, so later calls are no-ops
 
-    const label = (id, x, y, width, text, size, color, align, bold, font) => {
+    const label = (id, x, y, width, text, size, color, align) => {
         const anchor = align === 'left' ? 0 : 0.5;
         components.push({ type: 'Label', id: id, text: text || '', position: { x: x, y: y - LIFT }, targetAnchor: { x: anchor, y: 0.5 },
             bounds: { width: width, height: Math.ceil(size * 1.55) },
-            style: { fontSize: size, fontFamily: font || FONT, fill: hex(color), align: align || 'center', fontWeight: bold ? 'bold' : 'normal' } });
+            style: { fontSize: size, fontFamily: FONT, fill: hex(color), align: align || 'center', fontWeight: 'bold' } });
     };
     const button = (id, x, y, w, h, look, action) => {
         buttons[id] = { x: x, y: y, w: w, h: h, look: look, action: action };
@@ -89,10 +86,10 @@ function open(options) {
         }, finish);
     };
 
-    if (options.prompt) label('prompt', 640, PROMPT_Y, W, String(options.prompt), TYPE.title, COLOR.text, 'center', true);
+    if (options.prompt) label('prompt', 640, PROMPT_Y, W, String(options.prompt), TYPE.title, COLOR.text);
     button('field', FIELD.x, FIELD.y, FIELD.w - FIELD.h - KEYS.gap, FIELD.h, () => ({ style: 'field' }), () => {});
     label('text', FIELD.x + 30, FIELD.y + FIELD.h / 2, FIELD.w - FIELD.h - 60, '', TYPE.field, COLOR.text3, 'left');
-    button('clear', FIELD.x + FIELD.w - FIELD.h, FIELD.y, FIELD.h, FIELD.h, () => ({ style: 'keyAlt', sprite: 'cancel' }), () => update('clear'));
+    button('clear', FIELD.x + FIELD.w - FIELD.h, FIELD.y, FIELD.h, FIELD.h, () => ({ style: 'keyAlt', icon: 'close' }), () => update('clear'));
     LETTERS.forEach((letters, r) => letters.split('').forEach((letter, c) => {
         const x = KEYS.start[r] + c * (KEYS.w + KEYS.gap), y = KEYS.y[r], id = 'key' + r + '_' + c;
         button(id, x, y, KEYS.w, KEYS.h, () => ({ style: 'key' }), () => update(keyText(state, r, c)));
@@ -100,37 +97,31 @@ function open(options) {
     }));
     // Shift and Backspace sit either side of the last letter row, as on a phone.
     button('keyShift', LEFT, KEYS.y[2], SIDE, KEYS.h,
-        () => ({ style: 'keyAlt', icon: state.symbols ? '' : state.shift ? 'shiftOn' : 'shift', lit: state.shift && !state.symbols }),
+        () => ({ style: 'keyAlt', icon: state.symbols ? '' : state.shift ? 'shiftOn' : 'shift' }),
         () => update('shift'));
-    label('keyShiftText', LEFT + SIDE / 2, KEYS.y[2] + KEYS.h / 2, SIDE - 16, '#+=', TYPE.caption, COLOR.text, 'center', false, LIGHT);
+    label('keyShiftText', LEFT + SIDE / 2, KEYS.y[2] + KEYS.h / 2, SIDE - 16, '#+=', TYPE.caption, COLOR.accent);
     button('keyBack', LEFT + W - SIDE, KEYS.y[2], SIDE, KEYS.h, () => ({ style: 'keyAlt', icon: 'backspace' }), () => update('backspace'));
     button('keySymbols', LEFT, SPECIAL_Y, SIDE, SPECIAL_H, () => ({ style: 'keyAlt' }), () => update('symbols'));
-    label('keySymbolsText', LEFT + SIDE / 2, SPECIAL_Y + SPECIAL_H / 2, SIDE - 16, '123', TYPE.caption, COLOR.text, 'center', false, LIGHT);
+    label('keySymbolsText', LEFT + SIDE / 2, SPECIAL_Y + SPECIAL_H / 2, SIDE - 16, '123', TYPE.caption, COLOR.accent);
     const spaceX = LEFT + SIDE + KEYS.gap, spaceW = W - SIDE - GO - 2 * KEYS.gap;
     button('keySpace', spaceX, SPECIAL_Y, spaceW, SPECIAL_H, () => ({ style: 'key' }), () => update('space'));
-    label('keySpaceText', spaceX + spaceW / 2, SPECIAL_Y + SPECIAL_H / 2, spaceW - 24, 'space', TYPE.caption, COLOR.text, 'center', false, LIGHT);
-    // Done: the stock OK check beside its caption, rim lit once the text is long enough.
-    button('keyGo', LEFT + W - GO, SPECIAL_Y, GO, SPECIAL_H, () => ({ style: 'key', sprite: 'ok', lit: ready(), disabled: !ready() }),
+    label('keySpaceText', spaceX + spaceW / 2, SPECIAL_Y + SPECIAL_H / 2, spaceW - 24, 'space', TYPE.caption, COLOR.text3);
+    // Done: a check beside its caption, turning Jibo cyan once the text is long enough.
+    button('keyGo', LEFT + W - GO, SPECIAL_Y, GO, SPECIAL_H, () => ({ style: ready() ? 'go' : 'keyAlt', icon: 'check', iconX: 86 }),
         () => { if (ready()) close(state.text); });
-    label('keyGoText', LEFT + W - GO / 2 + 30, SPECIAL_Y + SPECIAL_H / 2, GO - 110, 'Done', TYPE.caption, COLOR.text, 'center', false, LIGHT);
+    label('keyGoText', LEFT + W - GO / 2 + 27, SPECIAL_Y + SPECIAL_H / 2, GO - 110, 'Done', TYPE.caption, COLOR.text3);
 
-    // A key is a Jibo action-button plate: rim, navy face, then a drawn glyph or a stock icon.
+    // A key is a slate plate with a top-to-bottom gradient (cyan ring while pressed), then a drawn glyph.
     function paint(id) {
         const b = buttons[id], g = shapes[id];
         if (!b || !g) return;
-        const look = b.look(), w = b.w, h = b.h, down = pressed === id && !look.disabled, r = KEYS.r;
-        const face = down ? COLOR.keyDown : look.style === 'keyAlt' ? COLOR.keyAlt : COLOR.key;
+        const look = b.look(), w = b.w, h = b.h, down = pressed === id && look.style !== 'field', r = id === 'field' ? h / 2 : KEYS.r;
+        const face = COLOR[down && look.style !== 'go' ? 'keyDown' : look.style === 'field' ? 'keyAlt' : look.style];
         g.clear();
-        draw.roundedRect(g, 0, 0, w, h, r, down || look.lit ? COLOR.rimDown : COLOR.rim, 1);
-        draw.roundedRect(g, 2, 2, w - 4, h - 4, r - 2, face, 1);
-        if (look.icon) draw.icon(g, look.icon, w / 2 - 24, h / 2 - 24, 48, COLOR.text);
-        const icon = sprites[id];
-        if (icon) {
-            const s = Math.round(h * 0.82);
-            icon.width = icon.height = s;
-            icon.x = id === 'keyGo' ? 22 : (w - s) / 2; icon.y = (h - s) / 2;
-            icon.alpha = look.disabled ? 0.35 : 1;
-        }
+        if (down) draw.roundedRect(g, 0, 0, w, h, r, COLOR.ring, 1);
+        draw.roundedRect(g, down ? 3 : 0, down ? 3 : 0, down ? w - 6 : w, down ? h - 6 : h, down ? r - 3 : r, face[0], 1, face[1]);
+        const color = look.style === 'go' ? COLOR.dark : look.style === 'keyAlt' && id === 'keyGo' ? COLOR.text3 : look.style === 'keyAlt' ? COLOR.accent : COLOR.text;
+        if (look.icon) draw.icon(g, look.icon, (look.iconX || w / 2) - 22, h / 2 - 22, 44, color);
     }
     function setText(id, text, color) {
         const c = view && view.getComponentById(id);
@@ -143,7 +134,7 @@ function open(options) {
         setText('keyShiftText', state.symbols ? (state.more ? '123' : '#+=') : '');
         setText('keySymbolsText', state.symbols ? 'ABC' : '123');
         setText('text', state.text || placeholder, state.text ? COLOR.text : COLOR.text3);
-        setText('keyGoText', 'Done', ready() ? COLOR.text : COLOR.text3);
+        setText('keyGoText', 'Done', ready() ? COLOR.dark : COLOR.text3);
         Object.keys(buttons).forEach(paint);
     }
     function update(key) { state = press(state, key, max); refresh(); }
@@ -160,11 +151,6 @@ function open(options) {
             const g = new PIXI.Graphics();
             component.display.addChildAt(g, 0);
             shapes[id] = g;
-            const look = buttons[id].look();
-            if (look.sprite) {   // the stock icons carry their own soft shadow and padding, like on Jibo's buttons
-                sprites[id] = PIXI.Sprite.fromImage(ICONS + look.sprite + '.png');
-                component.display.addChildAt(sprites[id], 1);
-            }
             if (typeof component.display.on === 'function') {
                 ['mousedown', 'touchstart'].forEach(n => component.display.on(n, () => { pressed = id; paint(id); }));
                 ['mouseup', 'mouseupoutside', 'mouseout', 'touchend', 'touchendoutside'].forEach(n => component.display.on(n, () => {

@@ -1,5 +1,5 @@
 'use strict';
-// Copied verbatim from JiboTube (jibotube/draw.js) for the on-screen keyboard (keyboard.js).
+// From JiboTube (jibotube/draw.js) for the on-screen keyboard (keyboard.js); roundedRect gained a gradient.
 
 // Rect-only vector drawing for the archived renderer. Its rounded-geometry
 // paths (arcs, circles, rounded rectangles) are unreliable on the robot, so
@@ -195,12 +195,17 @@ function icon(g, name, x, y, s, color) {
     g.lineStyle(0, 0, 0).beginFill(color, 1); draw(g, x, y, s); g.endFill();
 }
 
-// Rounded rectangle scan-converted into one-pixel horizontal spans.
-function roundedRect(g, x, y, w, h, r, color, alpha) {
+// Rounded rectangle scan-converted into one-pixel horizontal spans; with color2, a top-to-bottom gradient.
+function mix(a, b, t) {
+    const c = (s) => Math.round(((a >> s) & 255) + (((b >> s) & 255) - ((a >> s) & 255)) * t) << s;
+    return c(16) | c(8) | c(0);
+}
+function roundedRect(g, x, y, w, h, r, color, alpha, color2) {
     r = Math.max(0, Math.min(r, Math.min(w, h) / 2));
     g.beginFill(color, alpha === undefined ? 1 : alpha);
-    if (r < 0.5) { g.drawRect(x, y, w, h); g.endFill(); return; }
+    if (r < 0.5 && color2 === undefined) { g.drawRect(x, y, w, h); g.endFill(); return; }
     for (let row = 0; row < h; row += 1) {
+        if (color2 !== undefined) g.beginFill(mix(color, color2, row / Math.max(1, h - 1)), alpha === undefined ? 1 : alpha);
         const py = row + 0.5;
         let inset = 0;
         if (py < r) { const dy = r - py; inset = r - Math.sqrt(Math.max(0, r * r - dy * dy)); }
