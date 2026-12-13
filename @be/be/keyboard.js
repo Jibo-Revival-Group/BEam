@@ -5,21 +5,22 @@
 // Shift and a second symbol page because passwords are case-sensitive and use more symbols.
 const draw = require('./keyboard-draw');
 
-// Jibo's own look, from Clock's timer screens: black, big bold white Proxima Nova Soft, the stopwatch's
-// slate gradient for the keys, Jibo cyan (the timer chevrons) for controls, lavender grey for hints.
+// Jibo's own (unthemed) look: black, bold white Proxima Nova Soft titled at MenuView's 80, keys in the stock
+// grey button gradient (Clock's Cancel), Done in the stock confirm green, timer-chevron cyan for controls,
+// the timer's lavender grey for hints.
 const FONT = 'Proxima Nova Soft';
-const COLOR = { bg: 0x000000, key: [0x2C2A39, 0x3E3D50], keyAlt: [0x17161F, 0x22212D], keyDown: [0x4A4A5D, 0x6B6986],
-    go: [0x00D4F0, 0x0096C8], ring: 0x00D4F0, text: 0xFFFFFF, text3: 0x6E6E80, accent: 0x00D4F0, dark: 0x0B0B12 };
-const TYPE = { title: 60, field: 48, letter: 64, caption: 38 };
+const COLOR = { bg: 0x000000, key: [0x545469, 0x2A2938], keyAlt: [0x2A2938, 0x17161F], keyDown: [0x6E6E85, 0x3E3D50],
+    go: [0xA3FF4A, 0x2A7922], ring: 0x00D4F0, text: 0xFFFFFF, text3: 0x6E6E80, accent: 0x00D4F0 };
+const TYPE = { title: 80, field: 48, letter: 64, caption: 38 };
 const LETTERS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
 const SYMBOLS = ['1234567890', '-/:;()&@"', '.,?!\'#+'];
 const MORE = ['[]{}#%^*+=', '_\\|~<>$€£', '.,?!\'`•'];
 const LEFT = 26, W = 1228;
-const KEYS = { y: [224, 332, 440], h: 96, w: 112, gap: 12, r: 28 };
+const KEYS = { y: [240, 348, 456], h: 96, w: 112, gap: 12, r: 28 };
 KEYS.start = [LEFT, LEFT + (KEYS.w + KEYS.gap) / 2, LEFT + 1.5 * (KEYS.w + KEYS.gap)];
-const SPECIAL_Y = 548, SPECIAL_H = 104, SIDE = KEYS.start[2] - KEYS.start[0] - KEYS.gap, GO = 300;
-const PROMPT_Y = 52;
-const FIELD = { x: LEFT, y: 104, w: W, h: 96 };
+const SPECIAL_Y = 564, SPECIAL_H = 104, SIDE = KEYS.start[2] - KEYS.start[0] - KEYS.gap, GO = 300;
+const PROMPT_Y = 58;
+const FIELD = { x: LEFT, y: 120, w: W, h: 96 };
 const LIFT = 6; // Proxima's line box sits low: raise centred glyphs so their ink is optically centred
 const MAX = 63; // default length limit; also the longest WPA passphrase
 
@@ -86,7 +87,9 @@ function open(options) {
         }, finish);
     };
 
-    if (options.prompt) label('prompt', 640, PROMPT_Y, W, String(options.prompt), TYPE.title, COLOR.text);
+    // shortcut: average bold glyph ~0.5 em, so long prompts ("Password for <long SSID>") shrink to fit; measure if it ever clips.
+    const prompt = options.prompt ? String(options.prompt) : '';
+    if (prompt) label('prompt', 640, PROMPT_Y, W, prompt, Math.min(TYPE.title, Math.floor(W / (0.5 * prompt.length))), COLOR.text);
     button('field', FIELD.x, FIELD.y, FIELD.w - FIELD.h - KEYS.gap, FIELD.h, () => ({ style: 'field' }), () => {});
     label('text', FIELD.x + 30, FIELD.y + FIELD.h / 2, FIELD.w - FIELD.h - 60, '', TYPE.field, COLOR.text3, 'left');
     button('clear', FIELD.x + FIELD.w - FIELD.h, FIELD.y, FIELD.h, FIELD.h, () => ({ style: 'keyAlt', icon: 'close' }), () => update('clear'));
@@ -106,12 +109,12 @@ function open(options) {
     const spaceX = LEFT + SIDE + KEYS.gap, spaceW = W - SIDE - GO - 2 * KEYS.gap;
     button('keySpace', spaceX, SPECIAL_Y, spaceW, SPECIAL_H, () => ({ style: 'key' }), () => update('space'));
     label('keySpaceText', spaceX + spaceW / 2, SPECIAL_Y + SPECIAL_H / 2, spaceW - 24, 'space', TYPE.caption, COLOR.text3);
-    // Done: a check beside its caption, turning Jibo cyan once the text is long enough.
+    // Done: a check beside its caption, turning the stock confirm green once the text is long enough.
     button('keyGo', LEFT + W - GO, SPECIAL_Y, GO, SPECIAL_H, () => ({ style: ready() ? 'go' : 'keyAlt', icon: 'check', iconX: 86 }),
         () => { if (ready()) close(state.text); });
     label('keyGoText', LEFT + W - GO / 2 + 27, SPECIAL_Y + SPECIAL_H / 2, GO - 110, 'Done', TYPE.caption, COLOR.text3);
 
-    // A key is a slate plate with a top-to-bottom gradient (cyan ring while pressed), then a drawn glyph.
+    // A key is a grey plate with a top-to-bottom gradient (cyan ring while pressed), then a drawn glyph.
     function paint(id) {
         const b = buttons[id], g = shapes[id];
         if (!b || !g) return;
@@ -120,7 +123,7 @@ function open(options) {
         g.clear();
         if (down) draw.roundedRect(g, 0, 0, w, h, r, COLOR.ring, 1);
         draw.roundedRect(g, down ? 3 : 0, down ? 3 : 0, down ? w - 6 : w, down ? h - 6 : h, down ? r - 3 : r, face[0], 1, face[1]);
-        const color = look.style === 'go' ? COLOR.dark : look.style === 'keyAlt' && id === 'keyGo' ? COLOR.text3 : look.style === 'keyAlt' ? COLOR.accent : COLOR.text;
+        const color = look.style === 'go' ? COLOR.text : look.style === 'keyAlt' && id === 'keyGo' ? COLOR.text3 : look.style === 'keyAlt' ? COLOR.accent : COLOR.text;
         if (look.icon) draw.icon(g, look.icon, (look.iconX || w / 2) - 22, h / 2 - 22, 44, color);
     }
     function setText(id, text, color) {
@@ -134,7 +137,7 @@ function open(options) {
         setText('keyShiftText', state.symbols ? (state.more ? '123' : '#+=') : '');
         setText('keySymbolsText', state.symbols ? 'ABC' : '123');
         setText('text', state.text || placeholder, state.text ? COLOR.text : COLOR.text3);
-        setText('keyGoText', 'Done', ready() ? COLOR.dark : COLOR.text3);
+        setText('keyGoText', 'Done', ready() ? COLOR.text : COLOR.text3);
         Object.keys(buttons).forEach(paint);
     }
     function update(key) { state = press(state, key, max); refresh(); }
