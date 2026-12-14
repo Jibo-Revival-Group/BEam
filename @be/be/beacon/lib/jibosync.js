@@ -62,10 +62,6 @@ function errorText (err) {
     return (err && err.message) || (err && typeof err === 'object' ? JSON.stringify(err) : String(err));
 }
 
-function cb2p (fn) {
-    return new Promise((resolve, reject) => fn((err, v) => (err ? reject(err instanceof Error ? err : new Error(String(err))) : resolve(v))));
-}
-
 function defaultVersions () {
     const ota = require('./ota');
     const pkgs = ota.listPackages();
@@ -383,6 +379,7 @@ function create (deps) {
         chain = chain.then(() => {
             if (!items.length) return null;
             return helper('POST', '/import', { items: items }).then((res) => {
+                (res.errors || []).forEach((e) => done.errors.push('face: ' + e));
                 // One person at a time: these all save the same KB nodes.
                 let steps = Promise.resolve();
                 res.faceIds.forEach((id) => {
@@ -411,9 +408,8 @@ function create (deps) {
             plan.removes.forEach((id) => {
                 const p = list.filter((x) => x.id === id)[0];
                 if (!p) return;
-                const j = jibo();
-                rm = rm.then(() => (p.face ? cb2p((cb) => j.ics.removeIdentity({ name: id, kind: 'face' }, cb)) : null))
-                    .then(() => (p.voice ? dropVoice(id) : null))
+                // removeMember forgets the face as well.
+                rm = rm.then(() => (p.voice ? dropVoice(id) : null))
                     .then(() => people.removeMember(id))
                     .then(() => { done.removed++; }, (err) => done.errors.push('remove: ' + err.message));
             });

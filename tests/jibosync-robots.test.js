@@ -36,6 +36,8 @@ function robot (name, members, enrolled) {
         setOwner: (id) => { r.members.forEach((m) => { if (m.type === 'owner') m.type = 'member'; }); find(id).type = 'owner'; r.calls.push('owner ' + id); return Promise.resolve(); },
         removeMember: (id) => {
             if (find(id).type === 'owner') return Promise.reject(new Error('owner'));
+            // Like BEacon's: the face is forgotten with the person.
+            delete r.faces[id]; r.calls.push('face removed ' + id);
             r.members = r.members.filter((m) => m.id !== id); r.calls.push('remove ' + id); return Promise.resolve();
         }
     };
@@ -49,7 +51,6 @@ function robot (name, members, enrolled) {
             removePendingSamples: (id) => { r.calls.push('pending removed ' + id); return Promise.resolve({}); },
             getEnrolledSpeakers: () => Promise.resolve(Object.keys(r.speakers))
         },
-        ics: { removeIdentity: (data, cb) => { delete r.faces[data.name]; r.calls.push('face removed ' + data.name); cb(); } }
     };
     r.staged = {};
     r.built = {};

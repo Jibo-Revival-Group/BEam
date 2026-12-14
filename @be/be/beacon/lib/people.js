@@ -318,6 +318,22 @@ function removePhotoAssets (looper) {
     return chain;
 }
 
+// Someone removed is forgotten by face too, else Jibo keeps recognising them. The identity service drops them from
+// the identifier it runs; jibo-sync-helper (root) drops the DeepID copy a robot keeps after switching to ResNet.
+// Best effort: a person never enrolled, or an older BEnch without the helper, must not block the removal.
+function forgetFace (jibo, memberId) {
+    const live = jibo.ics ? asPromise((cb) => jibo.ics.removeIdentity({ name: memberId, kind: 'face' }, cb)).catch(() => null) : Promise.resolve();
+    return live.then(() => new Promise((resolve) => {
+        const req = require('http').request({ host: '127.0.0.1', port: 8494, method: 'POST', path: '/face-gone?id=' + encodeURIComponent(memberId) }, (res) => {
+            res.resume();
+            res.on('end', resolve);
+        });
+        req.setTimeout(10000, () => req.abort());
+        req.on('error', () => resolve());
+        req.end();
+    }));
+}
+
 function removeMember (memberId) {
     if (!memberId) throw fail('memberId is required.', 400);
     const jibo = ensureRobot();
@@ -339,7 +355,7 @@ function removeMember (memberId) {
             }).then(() => {
                 root.removeEdges(looper, 'user');
                 return asPromise((cb) => root.save(cb));
-            }).then(() => list());
+            }).then(() => forgetFace(jibo, memberId)).then(() => list());
         });
     });
 }
