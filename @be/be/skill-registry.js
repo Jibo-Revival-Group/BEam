@@ -587,6 +587,9 @@ function install (be) {
             }
             const plexRoute = require('./beacon/lib/plex').route(data.match.skillID, data);
             if (plexRoute) data = plexRoute;
+            // A skill that keeps going through "Hey Jibo" (Music) answers the turn itself when it can.
+            const open = be.currentSkill;
+            if (open && typeof open.takeTurn === 'function' && open.takeTurn(data)) return;
             const skillName = data.match.skillID;
             let skill;
             try {

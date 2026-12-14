@@ -27,6 +27,44 @@ function launchRequest(result) {
     }
     return request;
 }
+// "Hey Jibo, ..." while music plays: the player's own commands, matched on the words BEefy heard.
+const COMMANDS = [
+    ['stop', /^(stop|end|turn off|switch off) (the |this )?(music|song|playing)$|^stop playing( music)?$|^turn (the )?music off$/],
+    ['pause', /^pause( (it|this|the music|the song|music|playing))?$/],
+    ['resume', /^(resume|continue|unpause|keep playing|play)( (it|this|the music|the song|music|playing))?$/],
+    ['next', /^(next|skip)( (it|this|one|song|track|this song|the song|this track))?$|^(next|skip to the next) (song|track|one)$|^play the next (song|track|one)$/],
+    ['back', /^(previous|go back|back)( (song|track|one))?$|^(play )?(the )?(previous|last) (song|track|one)$/],
+    ['what', /^what('s| is)? (song|track|music) (is )?(this|that|playing)$|^what('s| is) (this|that)( song| track)?$|^what('s| is) playing$|^(who|what) (sings|is singing|song is) (this|that)( song)?$|^who('s| is) (this|singing)$|^what are we listening to$/]
+];
+function musicCommand(text) {
+    const words = String(text || '').toLowerCase().replace(/[^a-z' ]+/g, ' ').replace(/\b(please|jibo|now)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    const found = COMMANDS.filter(entry => entry[1].test(words))[0];
+    return found ? found[0] : null;
+}
+// A cloud reply Jibo can say over the music: only spoken lines (SLIMs that play), no screen and no follow-up question.
+function spokenOnly(response) {
+    const lines = [];
+    const walk = node => {
+        if (!node) return false;
+        if (node.type === 'SEQUENCE' || node.type === 'PARALLEL') return (node.children || []).every(walk);
+        if (node.type !== 'SLIM' || !node.config || node.config.display || node.config.listen) return false;
+        if (node.config.play && typeof node.config.play.esml === 'string') lines.push(node.config.play.esml);
+        return true;
+    };
+    const jcp = response && response.action && response.action.config && response.action.config.jcp;
+    return response && !('message' in response) && walk(jcp) ? lines : null;
+}
+// "Set a timer for ..." while music plays: hours, minutes, seconds, and Clock's own words for it ("1 minute").
+function timerRequest(result) {
+    const nlu = result && result.nlu || {}, entities = nlu.entities || {};
+    if (!/^(start|set)$/.test(nlu.intent) || entities.domain !== 'timer') return null;
+    const n = key => Math.max(0, parseInt(entities[key], 10) || 0), parts = [['hour', n('hours')], ['minute', n('minutes')], ['second', n('seconds')]];
+    const length = (parts[0][1] * 3600 + parts[1][1] * 60 + parts[2][1]) * 1000;
+    if (length <= 5000 || length > 86400000) return null; // Clock asks about these itself
+    const said = parts.filter(part => part[1]).map(part => part[1] + ' ' + part[0] + (part[1] > 1 ? 's' : ''));
+    return { length: length, said: said.length > 1 ? said.slice(0, -1).join(' ') + ' and ' + said[said.length - 1] : said[0] };
+}
+const DUCK = 0.2;
 class MusicSkill extends BeSkill {
     constructor() {
         super(...arguments); this.generation = 0; this.view = null; this.events = []; this.session = null; this.closing = null;
@@ -37,11 +75,11 @@ class MusicSkill extends BeSkill {
             this.close(() => { if (!this.view) this.open(result); else this.exit({ noElementsOfSurprise: true }); }); return;
         }
         const request = launchRequest(result), generation = ++this.generation;
-        this.closing = null; this.leaving = false;
+        this.closing = null; this.leaving = false; this.level = 1; this.answering = false;
         this.state = { phase: 'loading', position: 0, song: null, format: 'video', message: request.title ? 'Finding ' + request.title + '…' : request.plex ? 'Getting your music…' : 'Ask me to play a song by name.' };
         // A queue (Plex, or a MusicBrainz release): Previous/Next change songs; a single online song skips 15 seconds.
         const queue = () => !!(this.client && this.client.queue);
-        const actions = request.airplay ? this.airplayActions() : { toggle: () => this.toggle(),
+        const actions = this.actions = request.airplay ? this.airplayActions() : { toggle: () => this.toggle(),
             back: () => { if (queue()) this.skip(-1); else this.seek(-15); }, forward: () => { if (queue()) this.skip(1); else this.seek(15); } };
         actions.quieter = () => this.volume(-1); actions.louder = () => this.volume(1); actions.setVolume = fraction => this.setVolume(fraction);
         actions.lyrics = () => this.toggleLyrics();
@@ -52,7 +90,9 @@ class MusicSkill extends BeSkill {
         const current = () => this.current(generation);
         const ready = () => {
             if (!current()) return;
-            ['hjHeard', 'localTurnStarted', 'globalTurnStarted', 'skillSwitch'].forEach(name => this.watch(jibo.jetstream, name));
+            // AirPlay closes on "Hey Jibo" as before; Jibo's own music turns down and keeps playing while he listens.
+            if (request.airplay) ['hjHeard', 'localTurnStarted', 'globalTurnStarted', 'skillSwitch'].forEach(name => this.watch(jibo.jetstream, name));
+            else { this.watch(jibo.jetstream, 'localTurnStarted'); this.followTurns(); }
             try { const redraw = () => this.render(); jibo.volume.on('change', redraw); this.events.push(() => jibo.volume.removeListener('change', redraw)); } catch (_) {}
             // AirPlay keeps playing on the phone, so touching Jibo doesn't close its player.
             if (!request.airplay) ['touchOn', 'hatchOpen'].forEach(name => this.watch(jibo.system, name));
@@ -107,6 +147,100 @@ class MusicSkill extends BeSkill {
         if (delta < 0 && this.state.song && this.session) this.startAt(0);
         return false;
     }
+    followTurns() {
+        const on = (event, handler) => { if (event && event.on && event.off) { event.on(handler); this.events.push(() => event.off(handler)); } };
+        const events = jibo.jetstream.events, shared = jibo.globalEvents && jibo.globalEvents.shared || {};
+        on(events.hjHeard, () => this.duck(true));
+        on(events.globalTurnResult, data => this.turnResult(data));
+        [shared.hjOnly, shared.noGlobalMatch].forEach(event => on(event, () => { if (!this.answering) this.duck(false); }));
+    }
+    turnResult(data) {
+        const result = data && data.status === 'SUCCEEDED' && data.result;
+        if (result && this.command(result.asr && result.asr.text, data.transID)) return;
+        // Whatever comes next (an answer, a launch or a global like volume) arrives within moments; else the turn is over.
+        clearTimeout(this.turnTimer);
+        this.turnTimer = setTimeout(() => { if (!this.answering) this.duck(false); }, 5000);
+    }
+    // Be asks the open skill first (skill-registry): true = Music handled this turn and keeps playing.
+    takeTurn(data) {
+        if (data && data.transID && data.transID === this.handledTurn) return true;
+        if (!this.view || this.leaving || this.state.airplay || !data || !data.match) return false;
+        if (this.command(data.asr && data.asr.text, data.transID)) return true;
+        const id = data.match.skillID, intent = data.nlu && data.nlu.intent;
+        if (id === '@be/nimbus' && data.cloudSkillResponse) { this.answer(data); return true; }
+        if (id === '@be/clock' && intent === 'askForTime') { this.say(['<speak>It\'s ' + this.clockTime() + '.</speak>']); return true; }
+        const timer = id === '@be/clock' && timerRequest(data);
+        if (timer) { this.quietTimer(timer, data); return true; }
+        return false; // a skill or screen: Be closes the music and opens it
+    }
+    command(text, transID) {
+        const name = musicCommand(text);
+        if (!name || this.state.airplay) return false;
+        if (transID && transID === this.handledTurn) return true;
+        this.handledTurn = transID; clearTimeout(this.turnTimer);
+        if (name === 'stop') { this.leave(); return true; }
+        if (name === 'what') {
+            const song = this.state.song;
+            this.say([song && song.title ? '<speak>This is ' + song.title + (song.artist ? ' by ' + song.artist : '') + '.</speak>' : '<speak>I\'m not playing a song right now.</speak>']);
+            return true;
+        }
+        if (name === 'pause') { if (this.session && this.state.phase !== 'paused') this.session.pause(); }
+        else if (name === 'resume') { if (this.state.phase === 'paused' || this.state.phase === 'ended') this.toggle(); }
+        else this.actions[name === 'next' ? 'forward' : 'back']();
+        this.duck(false);
+        return true;
+    }
+    answer(data) {
+        const generation = this.generation; this.answering = true;
+        const late = new Promise((resolve, reject) => setTimeout(() => reject(Error('no_reply')), 15000));
+        Promise.race([data.cloudSkillResponse, late]).then(response => {
+            if (!this.current(generation)) return;
+            const lines = spokenOnly(response);
+            if (lines) return this.say(lines);
+            this.handOver(data); // a screen or a question: Nimbus shows it as usual
+        }).catch(() => { if (this.current(generation)) { this.answering = false; this.duck(false); } });
+    }
+    handOver(data) { this.answering = false; this.handledTurn = null; this.redirect(data.match.skillID, data); }
+    say(lines) {
+        const generation = this.generation; this.answering = true; this.speaking = true;
+        return lines.reduce((done, esml) => done.then(() => { if (this.current(generation)) return jibo.embodied.speech.speak(esml); }), Promise.resolve())
+            .catch(() => {}).then(() => { if (!this.current(generation)) return; this.speaking = false; this.answering = false; this.duck(false); });
+    }
+    clockTime() {
+        const framework = require('@be/be-framework'), utils = framework.utils;
+        const time = new utils.DateTime(Date.now(), utils.Location.jiboHome.timezone).getLocalTime();
+        return ((time.hour + 11) % 12 + 1) + ':' + (time.minute < 10 ? '0' : '') + time.minute;
+    }
+    // A timer set while music plays starts without Clock's screen and sounds, in Clock's own store, so Clock
+    // still rings it, answers "how much time is left" and cancels it. A timer already running goes to Clock.
+    quietTimer(timer, data) {
+        const generation = this.generation, model = jibo.kb.createModel('/jibo/clock/alarm_timer'); this.answering = true;
+        model.loadRoot().then(root => {
+            if (!this.current(generation)) return;
+            if (root.data.timer && root.data.timer.endTime > Date.now()) return this.handOver(data);
+            const utils = require('@be/be-framework').utils, endTime = Date.now() + timer.length;
+            const at = new utils.DateTime(endTime, utils.Location.jiboHome.timezone).getLocalTime();
+            const cronString = at.seconds + ' ' + at.minute + ' ' + at.hour + ' ' + at.date + ' ' + (at.monthNum + 1) + ' *';
+            return new Promise((resolve, reject) => jibo.scheduler.addJob(cronString, { skill: '@be/clock', domain: 'timer', intent: 'finished' },
+                (error, jobID) => error ? reject(error) : resolve(jobID))).then(jobID => {
+                root.data.timer = { endTime: endTime, length: timer.length, jobID: jobID, cronString: cronString };
+                return root.save();
+            }).then(() => this.say(['<speak>You got it. ' + timer.said + '.</speak>']));
+        }).catch(error => { console.warn('[music] quiet timer:', error && error.message); if (this.current(generation)) this.handOver(data); });
+    }
+    // Down to a fifth while Jibo listens or talks over it, back up after; a short ramp so it doesn't jump.
+    duck(down) {
+        const target = this.level = down ? DUCK : 1;
+        if (!down) clearTimeout(this.turnTimer);
+        clearInterval(this.ramp);
+        const step = () => {
+            const elements = this.session && this.session.elements || [];
+            let done = true;
+            elements.forEach(element => { const gap = target - element.volume; element.volume = Math.abs(gap) <= 0.1 ? target : element.volume + (gap > 0 ? 0.1 : -0.1); if (element.volume !== target) done = false; });
+            if (done) { clearInterval(this.ramp); this.ramp = null; }
+        };
+        this.ramp = setInterval(step, 30); step();
+    }
     current(generation) { return generation === this.generation && !this.leaving && !!this.view; }
     watch(owner, name) {
         const event = owner && owner.events && owner.events[name];
@@ -129,7 +263,7 @@ class MusicSkill extends BeSkill {
             this.offset = info.start || 0;
             const session = this.session = video.open({ url: this.client.media(info.video), audioUrl: this.client.media(info.audio),
                 videoMime: info.videoMime, audioMime: info.audioMime, audio: true, duration: this.state.song.duration - this.offset,
-                stage: this.ui.mediaLayer, jibo: jibo, interrupts: false });
+                stage: this.ui.mediaLayer, jibo: jibo, interrupts: false, volume: this.level });
             session.on('error', error => { if (current()) this.fail(error.reason); });
             session.on('state', event => {
                 if (!current() || this.session !== session || event.state === 'stopped') return;
@@ -278,7 +412,7 @@ class MusicSkill extends BeSkill {
             return;
         }
         const closing = this.closing = { finished: false, error: null, callbacks: [done] };
-        ++this.generation; this.leaving = true; clearInterval(this.timer); this.timer = null; if (this.lyricsTimer && this.ui) this.ui.lyrics(null); clearInterval(this.lyricsTimer); this.lyricsTimer = null;
+        ++this.generation; this.leaving = true; clearInterval(this.timer); this.timer = null; clearInterval(this.ramp); clearTimeout(this.turnTimer); this.answering = false; if (this.lyricsTimer && this.ui) this.ui.lyrics(null); clearInterval(this.lyricsTimer); this.lyricsTimer = null;
         this.events.forEach(off => { try { off(); } catch (_) {} }); this.events = [];
         if (this.client) this.client.close(); this.client = null;
         if (this.speaking) { try { Promise.resolve(jibo.tts.stop()).catch(() => {}); } catch (_) {} this.speaking = false; }
@@ -296,5 +430,5 @@ class MusicSkill extends BeSkill {
     }
     destroy(done) { this.close(error => super.destroy(baseError => done(error || baseError))); }
 }
-MusicSkill.launchRequest = launchRequest;
+MusicSkill.launchRequest = launchRequest; MusicSkill.musicCommand = musicCommand; MusicSkill.spokenOnly = spokenOnly; MusicSkill.timerRequest = timerRequest;
 module.exports = MusicSkill;
