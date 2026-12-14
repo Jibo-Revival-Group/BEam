@@ -3,12 +3,24 @@
 const jibo = require('jibo'), BeSkill = require('@be/be-framework').BeSkill;
 const service = require('./service'), Client = require('./client'), video = require('./video');
 const lifecycle = require('./touch-lifecycle'), UI = require('./ui'), Detector = require('./format'), lyrics = require('./lyrics');
-const Dancer = require('./dance'), Tempo = require('./tempo');
+const Dancer = require('./dance'), Tempo = require('./tempo'), PlexClient = require('./plex-client'), plex = require('../../beacon/lib/plex');
 function launchRequest(result) {
     const entities = result && result.nlu && result.nlu.entities || {};
     const request = { title: typeof entities.query === 'string' ? entities.query.trim().slice(0, 160) : '',
         artist: typeof entities.artist === 'string' ? entities.artist.trim().slice(0, 120) : '' };
     if (entities.airplay === true) request.airplay = true;
+    // "... from Plex" may be said but isn't needed (a linked Plex is tried first anyway); "my Plex music" means all of it.
+    const named = /^(.*?)\s*\b(?:from|on|in)\s+(?:my\s+)?[pf]lex(?:\s+(?:library|server))?$/i.exec(request.title);
+    if (named) { request.title = named[1]; request.plex = true; }
+    // ("Flex" alone is a song title, so only the "from flex" mishearing counts.)
+    if (/^(?:(?:my|the|some|all|of)\s+)*(?:plex\s*)?(?:music|songs|library)?$/i.test(request.title) && (request.plex || /plex/i.test(request.title))) {
+        request.title = ''; request.artist = ''; request.plex = true;
+    }
+    // From BEacon or "play some music": an item BEacon picked (key), or no name to shuffle everything.
+    if (entities.plex === true) {
+        request.plex = true; request.shuffle = entities.shuffle === true;
+        if (/^\d{1,12}$/.test(entities.key)) request.key = entities.key;
+    }
     return request;
 }
 class MusicSkill extends BeSkill {
@@ -22,8 +34,11 @@ class MusicSkill extends BeSkill {
         }
         const request = launchRequest(result), generation = ++this.generation;
         this.closing = null; this.leaving = false;
-        this.state = { phase: 'loading', position: 0, song: null, format: 'video', message: request.title ? 'Finding ' + request.title + '…' : 'Ask me to play a song by name.' };
-        const actions = request.airplay ? this.airplayActions() : { toggle: () => this.toggle(), back: () => this.seek(-15), forward: () => this.seek(15) };
+        this.state = { phase: 'loading', position: 0, song: null, format: 'video', message: request.title ? 'Finding ' + request.title + '…' : request.plex ? 'Getting your music…' : 'Ask me to play a song by name.' };
+        // Plex plays a queue: Previous/Next change songs; online songs skip 15 seconds.
+        const queue = () => !!(this.client && this.client.step);
+        const actions = request.airplay ? this.airplayActions() : { toggle: () => this.toggle(),
+            back: () => { if (queue()) this.skip(-1); else this.seek(-15); }, forward: () => { if (queue()) this.skip(1); else this.seek(15); } };
         actions.quieter = () => this.volume(-1); actions.louder = () => this.volume(1); actions.setVolume = fraction => this.setVolume(fraction);
         actions.lyrics = () => this.toggleLyrics();
         const views = jibo.face.views;
@@ -40,25 +55,46 @@ class MusicSkill extends BeSkill {
             this.timer = setInterval(() => this.tick(), 1000);
             this.dancer = new Dancer(jibo, () => this.state.airplay ? require('./airplay').tempo() : this.tempo || null);
             if (request.airplay) { this.followAirplay(); return; }
-            if (!request.title) return;
-            try { this.client = new Client(service.settings()); }
-            catch (_) { this.fail('storage_unavailable'); return; }
-            service.ensure().then(ok => {
-                if (!current()) return;
-                if (!ok) throw Error('service_unavailable');
-                return this.client.resolve(request).then(song => {
-                    if (!current()) return;
-                    this.state.song = song; this.state.format = song.format; this.detector = new Detector(song.format); this.recoveries = 0;
-                    this.ui.artwork(this.client.media('/art/' + song.id), () => { if (current()) this.render(); });
-                    return this.startAt(0);
-                });
-            }).catch(error => { if (current()) this.fail(error.message); });
+            if (!request.title && !request.plex) return;
+            this.find(request, current).then(song => { if (current() && song) return this.play(song); })
+                .catch(error => { if (current()) this.fail(error.message); });
         };
         views.changeView({ addView: view, transitionOpen: views.TRANSITION.IN, transitionClose: views.TRANSITION.OUT }, ready,
             () => { if (current()) this.leave(); }, () => {
                 if (!current()) return;
                 this.ui.decorate(view, global.PIXI); this.render();
             });
+    }
+    // The owner's Plex first when it's linked; a named song it doesn't have (or a Plex that's off) plays online as before.
+    find(request, current) {
+        const online = () => {
+            try { this.client = new Client(service.settings()); } catch (_) { throw Error('storage_unavailable'); }
+            return service.ensure().then(ok => {
+                if (!current()) return null;
+                if (!ok) throw Error('service_unavailable');
+                return this.client.resolve(request);
+            });
+        };
+        if (!request.plex && !plex.linked()) return Promise.resolve().then(online);
+        this.client = new PlexClient();
+        return this.client.resolve(request).catch(error => {
+            if (!current() || !request.title || error.message === 'cancelled') throw error;
+            this.client.close();
+            return online();
+        });
+    }
+    play(song) {
+        const generation = this.generation;
+        this.state.song = song; this.state.format = song.format; this.detector = new Detector(song.format); this.recoveries = 0;
+        this.ui.artwork(this.client.media(song.art || '/art/' + song.id), () => { if (this.current(generation)) this.render(); });
+        return this.startAt(0);
+    }
+    // Plex queue: Next/Previous buttons and the end of a song. Previous on the first song starts it again.
+    skip(delta) {
+        const song = this.client && this.client.step ? this.client.step(delta) : null;
+        if (song) { this.play(song); return true; }
+        if (delta < 0 && this.state.song && this.session) this.startAt(0);
+        return false;
     }
     current(generation) { return generation === this.generation && !this.leaving && !!this.view; }
     watch(owner, name) {
@@ -86,6 +122,7 @@ class MusicSkill extends BeSkill {
             session.on('error', error => { if (current()) this.fail(error.reason); });
             session.on('state', event => {
                 if (!current() || this.session !== session || event.state === 'stopped') return;
+                if (event.state === 'ended' && this.skip(1)) return;
                 this.state.phase = event.state;
                 this.state.message = { starting: 'Starting music…', buffering: 'Buffering…', paused: 'Paused', ended: 'Song finished' }[event.state] || '';
                 if (event.state !== 'playing') this.detector.reset();
@@ -214,10 +251,11 @@ class MusicSkill extends BeSkill {
         }
         if (this.session) this.session.stop('error'); this.session = null;
         this.state.phase = 'error';
-        this.state.message = code === 'song_not_found' ? 'I couldn’t find that song.' : /network|timeout/.test(code) ? 'I couldn’t connect to the music service. Try again.' : 'Music is unavailable right now. Try again.';
+        this.state.message = code === 'plex_not_linked' ? 'Connect Plex in BEacon first.' : code === 'song_not_found' ? 'I couldn’t find that song.' : /network|timeout/.test(code) ? 'I couldn’t connect to the music service. Try again.' : 'Music is unavailable right now. Try again.';
         this.render();
-        if (code === 'song_not_found') {
-            try { this.speaking = true; Promise.resolve(jibo.tts.speak("I couldn't find that song.")).catch(() => {}).then(() => { this.speaking = false; }); } catch (_) { this.speaking = false; }
+        if (code === 'song_not_found' || code === 'plex_not_linked') {
+            const said = code === 'song_not_found' ? "I couldn't find that song." : 'Connect Plex in BEacon first.';
+            try { this.speaking = true; Promise.resolve(jibo.tts.speak(said)).catch(() => {}).then(() => { this.speaking = false; }); } catch (_) { this.speaking = false; }
         }
     }
     leave() { if (this.leaving) return; this.leaving = true; this.exit({ noElementsOfSurprise: true }); }

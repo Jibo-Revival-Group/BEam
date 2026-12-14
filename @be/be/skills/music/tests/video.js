@@ -74,6 +74,8 @@ module.exports = function () {
         session.audio.currentTime = 5.02; session.sync(); assert.strictEqual(session.audio.playbackRate, 1);
         session.media.duration = 6; session.media.ranges = [[0, 6]];
         assert(session.bufferedEnough(session.media), 'fully buffered short remainder may play without five extra seconds');
+        session.media.readyState = 4; session.media.duration = Infinity; session.media.ranges = [[0, 0.2]];
+        assert(session.bufferedEnough(session.media), 'a plain stream Chromium says can play through (Plex MP3) starts');
         session.media.fire('ended'); assert(ended); assert(session.audio.paused);
         const media = session.media, texture = session.texture;
         interrupt.fire(); assert(stopped && /^interrupted:/.test(stopped.reason));
@@ -146,7 +148,17 @@ function watchdogs(options, doc) {
                 clock = 15001; rebuffer.sync();
                 assert.strictEqual(error.reason, 'playback_stalled', 'rebuffering has a bounded wait');
                 assert.strictEqual(doc.body.children.length, 0);
-                console.log('PASS startup deadline, paused watchdog, resume grace, frozen decoder and rebuffer deadline');
+                clock = 0; error = null;
+                const audioOnly = video.open(Object.assign({}, options, { now: () => clock }));
+                audioOnly.on('error', event => { error = event; });
+                return new Promise(resolve => setTimeout(resolve, 5)).then(() => {
+                    audioOnly.elements.forEach(element => { element.readyState = 3; element.ranges = [[0, 60]]; element.videoWidth = 0; element.webkitDecodedFrameCount = 0; });
+                    audioOnly.media.fire('progress');
+                    for (let second = 1; second <= 40; second++) { clock = second * 1000; audioOnly.media.currentTime = second; audioOnly.sync(); }
+                    assert(!error, 'an audio-only stream (Plex) decodes no frames but is not stalled');
+                    audioOnly.stop();
+                    console.log('PASS startup deadline, paused watchdog, resume grace, frozen decoder and rebuffer deadline');
+                });
             });
         });
     });

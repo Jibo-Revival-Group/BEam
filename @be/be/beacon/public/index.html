@@ -198,6 +198,25 @@
         <p class="hint">Installs new versions of skills and themes from the Store when they come out. Skills and themes you uploaded yourself aren&rsquo;t updated.</p>
         <p class="hint" id="auto-update-status" role="status"></p>
     </div>
+    <h2 class="settings-group" id="group-music">Music</h2>
+    <p class="section-header">Plex</p>
+    <div class="setting-block" id="plex">
+        <p class="hint">Play music from your own Plex server. Once it’s connected, Jibo looks in your Plex music first when you ask for a song, an album or an artist, or say “play some music”. If it isn’t there, he finds it online like before. You can also pick something below. Your Plex sign-in stays on Jibo.</p>
+        <p class="hint" id="plex-state" role="status" aria-live="polite">Not connected.</p>
+        <p class="plex-code" id="plex-code" hidden></p>
+        <div class="form-row">
+            <button class="btn btn-primary" type="button" id="plex-link">Connect Plex</button>
+            <button class="btn" type="button" id="plex-disconnect" hidden>Disconnect</button>
+        </div>
+        <div class="form-row"><label for="plex-server">Server address</label><input id="plex-server" maxlength="200" placeholder="192.168.1.20" autocomplete="off"><button class="btn" type="button" id="plex-server-save">Use this server</button></div>
+        <p class="hint">Jibo finds your server on your Wi-Fi by himself. If he can’t, enter its address.</p>
+        <div id="plex-browser" hidden>
+            <div class="form-row"><input id="plex-search" type="search" maxlength="100" placeholder="Search artists, albums and songs" aria-label="Search your Plex music"><button class="btn" type="button" id="plex-shuffle">Shuffle all</button></div>
+            <div class="form-row" id="plex-back-row" hidden><button class="btn" type="button" id="plex-back">Back</button><span id="plex-where"></span></div>
+            <ul class="memory-list" id="plex-list"></ul>
+            <p class="hint" id="plex-list-status" role="status"></p>
+        </div>
+    </div>
     <h2 class="settings-group" id="group-chat">Chat</h2>
     <p class="section-header">Agent Mode</p>
     <form class="setting-block" id="agent-settings">

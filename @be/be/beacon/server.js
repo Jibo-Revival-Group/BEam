@@ -49,6 +49,7 @@ const agentProvider = require('./lib/agent-provider');
 const agentMemory = require('./lib/agent-memory');
 const skillSettings = require('./lib/skill-settings');
 const password = require('./lib/password');
+const plex = require('./lib/plex');
 // An installed custom skill that has settings, by package name.
 function settingsSkill (id) {
     const item = customSkills.inventory().skills.filter(s => s.packageName === id)[0];
@@ -116,6 +117,16 @@ const routes = {
     'POST /api/jibosync/remove': guard((req, res) => u.readJson(req).then(body => jibosync.removeRobot(body && body.robotId)).then(data => u.sendJson(res, 200, data))),
     'POST /api/jibosync/join': guard((req, res) => { lanOnly(req); return u.readJson(req).then(body => u.sendJson(res, 200, jibosync.join(body))); }),
     'POST /api/jibosync/leave': guard((req, res) => { lanOnly(req); req.resume(); u.sendJson(res, 200, jibosync.leave()); }),
+    // Music › Plex: link with a plex.tv/link code (GET polls it), or type the server's address; browse and play.
+    'GET /api/plex': guard((req, res) => plex.check().catch(error => { throw fail(plex.message(error), 502); }).then(data => u.sendJson(res, 200, data))),
+    'POST /api/plex/link': guard((req, res) => { req.resume(); return plex.startLink().catch(error => { throw fail(plex.message(error), 502); }).then(data => u.sendJson(res, 200, data)); }),
+    'POST /api/plex/server': guard((req, res) => u.readJson(req, 4096).then(body => plex.setServer(body && body.address)).then(data => u.sendJson(res, 200, data))),
+    'DELETE /api/plex': guard((req, res) => { u.sendJson(res, 200, plex.disconnect()); }),
+    'GET /api/plex/browse': guard((req, res, query) => plex.browse(query.key, query.q).catch(error => { throw error.status ? error : fail(plex.message(error), 502); })
+        .then(items => u.sendJson(res, 200, { items: items }))),
+    'POST /api/plex/play': guard((req, res) => u.readJson(req, 4096).then(body => {
+        try { u.sendJson(res, 200, plex.play(body)); } catch (error) { throw error.status ? error : fail(plex.message(error), 409); }
+    })),
     'GET /api/agent/settings': guard((req, res) => { u.sendJson(res, 200, agentSettings.status()); }),
     'POST /api/agent/settings': guard((req, res) => {
         return u.readJson(req, 8192).then(body => u.sendJson(res, 200, agentSettings.save(body)));

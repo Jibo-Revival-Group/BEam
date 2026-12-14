@@ -585,6 +585,8 @@ function install (be) {
                 log(be).info('Do Not Disturb: dropped proactive launch of', data.match.skillID);
                 return;
             }
+            const plexRoute = require('./beacon/lib/plex').route(data.match.skillID, data);
+            if (plexRoute) data = plexRoute;
             const skillName = data.match.skillID;
             let skill;
             try {
@@ -597,6 +599,9 @@ function install (be) {
         });
 
         jibo.action.setSkillSwitchHandler((skillName, skillData) => {
+            // "Play some music" goes to the owner's Plex when it's linked (beacon/lib/plex.js).
+            const plexRoute = require('./beacon/lib/plex').route(skillName, skillData);
+            if (plexRoute) { skillName = plexRoute.match.skillID; skillData = plexRoute; }
             return new Promise((resolve) => {
                 if (require('./beacon/lib/dnd').silences(skillData)) {
                     log(be).info('Do Not Disturb: dropped proactive switch to', skillName);

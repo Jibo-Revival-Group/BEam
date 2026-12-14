@@ -123,6 +123,9 @@ class Session extends EventEmitter {
         // HAVE_CURRENT_DATA (2) can be one frame. canplay is also not a promise
         // of enough network buffer; require real time ranges for both tracks.
         if (element.readyState < 3 || !element.buffered) return false;
+        // A plain stream (Plex's MP3) shows only the part Chromium has decoded as buffered, so trust its
+        // own "can play through" (HAVE_ENOUGH_DATA) instead of waiting for seconds that never appear.
+        if (!this.bufferedMedia && element.readyState >= 4) return true;
         const at = Number(element.currentTime) || 0;
         for (let i = 0; i < element.buffered.length; i++) {
             const start = element.buffered.start(i), end = element.buffered.end(i);
@@ -164,7 +167,8 @@ class Session extends EventEmitter {
     }
     watchProgress() {
         if (!this.active() || this.wantPause || this.state === 'ended' || !this.media) return;
-        const now = this.now(), position = this.position(), frames = this.media.webkitDecodedFrameCount;
+        // Audio-only streams (Plex) decode no frames, so only the clock can show progress.
+        const now = this.now(), position = this.position(), frames = this.media.videoWidth ? this.media.webkitDecodedFrameCount : undefined;
         const advanced = position > this.lastPosition + 0.01 && (typeof frames !== 'number' || this.lastFrames == null || frames > this.lastFrames);
         if (advanced) { this.lastProgress = now; this.lastPosition = position; this.lastFrames = typeof frames === 'number' ? frames : null; }
         if (!this.hasPlayed && now - this.startAt >= START_TIMEOUT_MS) this.startupTimeout();
