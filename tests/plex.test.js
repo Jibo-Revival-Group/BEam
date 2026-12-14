@@ -160,5 +160,19 @@ function run () {
         return plex.setServer('127.0.0.1:' + port);
     }).then(data => {
         assert.deepStrictEqual(data.server, { name: '127.0.0.1', address: 'http://127.0.0.1:' + port }, 'a typed address works without an account');
+        // A Plex that's off (nothing answers the connection): online within ~2 s, then at once for the next minute.
+        const config = JSON.parse(fs.readFileSync(plex.file(), 'utf8')), reachable = config.server.uri;
+        config.server.uri = 'http://10.255.255.1:32400'; fs.writeFileSync(plex.file(), JSON.stringify(config));
+        const started = Date.now();
+        return new MusicSkill().find({ title: 'Off Song', artist: '' }, now).then(song => {
+            const first = Date.now() - started;
+            assert.strictEqual(song.id, 'yt'); assert.ok(first < 3000, 'fell back after ' + first + ' ms');
+            const again = Date.now();
+            return new MusicSkill().find({ title: 'Off Again', artist: '' }, now).then(song => {
+                assert.strictEqual(song.id, 'yt'); assert.ok(Date.now() - again < 200, 'remembered as off');
+                config.server.uri = reachable; fs.writeFileSync(plex.file(), JSON.stringify(config));
+                return plex.tracks({ title: 'blue album' });
+            });
+        }).then(songs => assert.deepStrictEqual(songs.map(s => s.id), ['11', '12'], 'a server that answers plays from Plex as before'));
     });
 }

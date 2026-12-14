@@ -17,6 +17,7 @@ const paths = require('./paths');
 const PLEX_TV = 'https://plex.tv';
 let pin = null; // the code on BEacon while the owner links: { id, code, expires }
 let authorities = null;
+let down = { uri: '', until: 0 }; // a server that didn't answer: Music goes online at once for a minute
 
 function fail (message, status) { const error = new Error(message); error.status = status || 400; return error; }
 function file () { return path.join(paths.dataDir(), 'plex.json'); }
@@ -39,7 +40,8 @@ function headers (token) {
 }
 
 // One JSON call. Errors are codes the Music player already knows (network_unavailable, timeout) or plex_*.
-function request (method, address, token, timeoutMs) {
+// connectMs: give up sooner when nothing even answers the connection (a server that's off), however long the reply may take.
+function request (method, address, token, timeoutMs, connectMs) {
     return new Promise((resolve, reject) => {
         const options = url.parse(address);
         options.method = method; options.headers = headers(token);
@@ -47,8 +49,8 @@ function request (method, address, token, timeoutMs) {
             if (!authorities) authorities = fs.readFileSync(path.join(__dirname, '../certs/mozilla-ca.pem'), 'utf8');
             options.ca = authorities;
         }
-        let done = false, req = null;
-        const finish = (error, value) => { if (done) return; done = true; clearTimeout(timer); if (error) { if (req) req.abort(); reject(error); } else resolve(value); };
+        let done = false, req = null, connecting = null;
+        const finish = (error, value) => { if (done) return; done = true; clearTimeout(timer); clearTimeout(connecting); if (error) { if (req) req.abort(); reject(error); } else resolve(value); };
         const timer = setTimeout(() => finish(Error('timeout')), timeoutMs || 15000);
         try {
             req = (options.protocol === 'https:' ? https : http).request(options, response => {
@@ -62,6 +64,11 @@ function request (method, address, token, timeoutMs) {
                 });
             });
             req.on('error', () => finish(Error('network_unavailable')));
+            if (connectMs) req.on('socket', socket => {
+                if (!socket.connecting) return;
+                connecting = setTimeout(() => finish(Error('network_unavailable')), connectMs);
+                socket.once('connect', () => clearTimeout(connecting));
+            });
             req.end();
         } catch (_) { finish(Error('network_unavailable')); }
     });
@@ -152,7 +159,11 @@ function server () {
 function library (pathname) {
     let target;
     try { target = server(); } catch (error) { return Promise.reject(error); }
-    return request('GET', target.uri + pathname, target.token).then(data => data.MediaContainer || {});
+    if (down.uri === target.uri && Date.now() < down.until) return Promise.reject(Error('network_unavailable'));
+    return request('GET', target.uri + pathname, target.token, 15000, 2000).then(data => data.MediaContainer || {}, error => {
+        if (error.message === 'network_unavailable') down = { uri: target.uri, until: Date.now() + 60000 };
+        throw error;
+    });
 }
 function withToken (pathname) {
     const target = server();
