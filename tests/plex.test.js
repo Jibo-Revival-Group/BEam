@@ -87,7 +87,6 @@ function run () {
     assert.strictEqual(plex.best(items, 'blue album', 'test band').type, 'album');
     assert.strictEqual(plex.best(items, 'blue album', 'nobody'), null);
 
-    assert.throws(() => plex.play({}), /plex_not_linked/, 'nothing to play before linking');
     const now = () => true;
     // Not linked: everything goes online exactly as before, and "play some music" stays the radio.
     assert.strictEqual(plex.route('@be/radio', { asr: { text: 'play some music' }, match: { skillID: '@be/radio' } }), null);
@@ -108,7 +107,6 @@ function run () {
         assert.strictEqual(fs.statSync(plex.file()).mode & 0o777, 0o600, 'the token file is private');
         assert.strictEqual(plex.linked(), false, 'no library chosen: not set up');
         assert.strictEqual(plex.route('@be/radio', { asr: { text: 'play some music' }, match: {} }), null, 'no library chosen: the radio');
-        assert.throws(() => plex.play({}), /plex_not_linked/);
         return new MusicSkill().find({ title: 'blue album', artist: '' }, now);
     }).then(song => {
         assert.strictEqual(song.id, 'yt', 'no library chosen: online as before'); online.length = 0; online.push('Hello');
@@ -163,11 +161,7 @@ function run () {
         assert.ok(!seen.some(s => s.path === '/library/sections/3/all'), 'the other music library is never read');
         assert.ok(seen.filter(s => s.path === '/hubs/search').every(s => /(^|&)sectionId=1(&|$)/.test(s.query)), 'search asks the chosen library only');
         return plex.tracks({ title: 'nothing like it' }).then(() => assert.fail('found'), error => assert.strictEqual(error.message, 'song_not_found'));
-    }).then(() => plex.browse(null, 'blue')).then(rows => {
-        assert.deepStrictEqual(rows.map(r => r.type + ':' + r.key), ['track:12', 'album:10'], 'search shows music only, from the chosen library');
-        assert.throws(() => plex.play({ key: '../x' }), /Unknown item/);
-        plex.play({ key: '10' });
-        assert.deepStrictEqual(launched.pop().result.nlu, { intent: 'playSong', entities: { plex: true, key: '10', shuffle: false } });
+    }).then(() => {
         // The Music player: Plex launch request, queue order, Next/Previous at the ends, next song at the end of one.
         const request = MusicSkill.launchRequest({ nlu: { entities: { plex: true, key: '10', shuffle: false, query: '' } } });
         assert.deepStrictEqual(request, { title: '', artist: '', plex: true, shuffle: false, key: '10' });

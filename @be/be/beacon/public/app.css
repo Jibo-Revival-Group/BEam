@@ -1371,5 +1371,4 @@ input[type="file"]::file-selector-button { margin-right: 12px; padding: 8px 16px
 
 /* Music › Plex: the plex.tv/link code, big enough to read across the room. */
 .plex-code { font-family: var(--round); font-size: 40px; letter-spacing: 0.2em; margin: 0 0 12px; color: var(--accent, #0a9ed8); }
-#plex-list li > .form-row { margin: 0; flex-wrap: nowrap; }
 #plex-search { flex: 1; min-width: 0; }

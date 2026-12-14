@@ -241,10 +241,6 @@ function song (item) {
     return { id: String(item.ratingKey), title: item.title || '', artist: item.originalTitle || item.grandparentTitle || '', album: item.parentTitle || '',
         duration: Math.round((Number(item.duration) || 0) / 1000), art: artUrl(item.parentThumb || item.thumb || item.grandparentThumb), format: 'cover' };
 }
-function row (item) {
-    const subtitle = item.type === 'album' ? item.parentTitle : item.type === 'track' ? [item.originalTitle || item.grandparentTitle, item.parentTitle].filter(Boolean).join(' · ') : '';
-    return { key: String(item.ratingKey), type: item.type, title: item.title || '', subtitle: subtitle || '' };
-}
 const MUSIC = ['artist', 'album', 'track'];
 function section () { const config = read(); return config.section ? config.section.key : ''; }
 function search (query) {
@@ -256,15 +252,6 @@ function search (query) {
         }));
         return items;
     });
-}
-// BEacon's picker: artists, then an artist's albums, then an album's songs; or search results.
-function browse (key, query) {
-    if (query) return search(String(query).slice(0, 100)).then(items => items.map(row));
-    if (key) {
-        if (!/^\d{1,12}$/.test(String(key))) return Promise.reject(fail('Unknown item.'));
-        return library('/library/metadata/' + key + '/children').then(data => (data.Metadata || []).filter(i => MUSIC.indexOf(i.type) >= 0).map(row));
-    }
-    return library('/library/sections/' + section() + '/all?type=8&sort=titleSort').then(list => (list.Metadata || []).map(row));
 }
 
 function normal (text) { return String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
@@ -319,16 +306,6 @@ function route (skillName, data) {
         match: Object.assign({}, data.match, { skillID: '@be/music' }) };
 }
 
-// BEacon's Play button: open the Music player as if the owner had asked for it.
-function play (body) {
-    body = body || {};
-    const key = body.key === undefined ? '' : String(body.key);
-    if (key && !/^\d{1,12}$/.test(key)) throw fail('Unknown item.');
-    server();
-    require('jibo').globalEvents.onSkillRelaunch({ result: { asr: { text: '' }, nlu: { intent: 'playSong', entities: { plex: true, key: key, shuffle: body.shuffle === true } },
-        match: { skillID: '@be/music', onRobot: true, skipSurprises: true } } });
-    return { ok: true };
-}
 // Owner words for BEacon.
 function message (error) {
     const code = error && error.message;
@@ -339,5 +316,4 @@ function message (error) {
 }
 
 module.exports = { status: status, linked: linked, route: route, startLink: startLink, check: check, linkToken: linkToken, candidates: candidates, findServer: findServer,
-    setServer: setServer, libraries: libraries, chooseLibrary: chooseLibrary, disconnect: disconnect, browse: browse, best: best, tracks: tracks, streamUrl: streamUrl, artUrl: artUrl,
-    play: play, message: message, file: file };
+    setServer: setServer, libraries: libraries, chooseLibrary: chooseLibrary, disconnect: disconnect, best: best, tracks: tracks, streamUrl: streamUrl, artUrl: artUrl, message: message, file: file };

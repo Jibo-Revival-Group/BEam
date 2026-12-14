@@ -125,11 +125,6 @@ const routes = {
     'GET /api/plex/libraries': guard((req, res) => plex.libraries().catch(error => { throw fail(plex.message(error), 502); }).then(items => u.sendJson(res, 200, { items: items }))),
     'POST /api/plex/library': guard((req, res) => u.readJson(req, 4096).then(body => plex.chooseLibrary(body)).then(data => u.sendJson(res, 200, data))),
     'DELETE /api/plex': guard((req, res) => { u.sendJson(res, 200, plex.disconnect()); }),
-    'GET /api/plex/browse': guard((req, res, query) => plex.browse(query.key, query.q).catch(error => { throw error.status ? error : fail(plex.message(error), 502); })
-        .then(items => u.sendJson(res, 200, { items: items }))),
-    'POST /api/plex/play': guard((req, res) => u.readJson(req, 4096).then(body => {
-        try { u.sendJson(res, 200, plex.play(body)); } catch (error) { throw error.status ? error : fail(plex.message(error), 409); }
-    })),
     'GET /api/agent/settings': guard((req, res) => { u.sendJson(res, 200, agentSettings.status()); }),
     'POST /api/agent/settings': guard((req, res) => {
         return u.readJson(req, 8192).then(body => u.sendJson(res, 200, agentSettings.save(body)));

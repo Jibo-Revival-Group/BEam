@@ -546,8 +546,8 @@
         });
     })();
 
-    // Music › Plex: link with a code at plex.tv/link, then browse the owner's music and play it on Jibo.
-    var plexTimer = null, plexTrail = [], plexShown = '';
+    // Music › Plex: link with a code at plex.tv/link, then pick the music library Jibo plays from.
+    var plexTimer = null;
     function showPlex (data) {
         var line = $('#plex-state'), code = $('#plex-code');
         code.hidden = !data.code;
@@ -569,10 +569,6 @@
         var picker = $('#plex-picker'), choose = !data.library && !!(data.linked || data.server);
         if (choose && picker.hidden) { loadPlexLibraries(); }
         picker.hidden = !choose;
-        var browser = $('#plex-browser'), shown = data.library ? data.library.server + '/' + data.library.title : '';
-        browser.hidden = !data.library;
-        if (shown && shown !== plexShown) { plexTrail = []; browsePlex(); }
-        plexShown = shown;
         clearTimeout(plexTimer);
         if (data.code && state.panel === 'etc') { plexTimer = setTimeout(function () { loadPlex().catch(reportError); }, 3000); }
     }
@@ -597,39 +593,6 @@
             status.textContent = data.items.length ? '' : 'Jibo couldn’t find a music library on your Plex servers. Check that your server is on, or enter its address below.';
         }).catch(function (error) { status.textContent = error.message; });
     }
-    function browsePlex (query) {
-        var at = plexTrail[plexTrail.length - 1];
-        var path = '/api/plex/browse' + (query ? '?q=' + encodeURIComponent(query) : at ? '?key=' + encodeURIComponent(at.key) : '');
-        $('#plex-back-row').hidden = !at && !query;
-        $('#plex-where').textContent = query ? 'Results for “' + query + '”' : at ? at.title : '';
-        $('#plex-list-status').textContent = 'Loading…';
-        return api('GET', path).then(function (data) {
-            var list = $('#plex-list');
-            list.innerHTML = '';
-            data.items.forEach(function (item) {
-                var li = el('li'), text = el('span', null, item.title + (item.subtitle ? ' — ' + item.subtitle : ''));
-                var kind = { artist: 'Artist', album: 'Album', track: 'Song' }[item.type];
-                if (query && kind) { text.textContent = kind + ': ' + text.textContent; }
-                li.appendChild(text);
-                var buttons = el('span', 'form-row');
-                if (item.type !== 'track') {
-                    var open = el('button', 'btn', 'Open'); open.type = 'button';
-                    open.addEventListener('click', function () { $('#plex-search').value = ''; plexTrail.push(item); browsePlex(); });
-                    buttons.appendChild(open);
-                }
-                var play = el('button', 'btn btn-primary', 'Play'); play.type = 'button';
-                play.setAttribute('aria-label', 'Play ' + item.title + ' on Jibo');
-                play.addEventListener('click', function () { playPlex({ key: item.key }); });
-                buttons.appendChild(play);
-                li.appendChild(buttons);
-                list.appendChild(li);
-            });
-            $('#plex-list-status').textContent = data.items.length ? '' : query ? 'Nothing found.' : 'Nothing here yet.';
-        }).catch(function (error) { $('#plex-list-status').textContent = error.message; });
-    }
-    function playPlex (body) {
-        return api('POST', '/api/plex/play', body).then(function () { toast('Playing on Jibo.', 'ok'); }).catch(reportError);
-    }
     $('#plex-link').addEventListener('click', function () {
         var button = this; button.disabled = true;
         api('POST', '/api/plex/link').then(showPlex).catch(reportError).then(function () { button.disabled = false; });
@@ -647,17 +610,6 @@
             $('#plex-server').value = ''; showPlex(data);
         }).catch(reportError).then(function () { button.disabled = false; });
     });
-    var plexSearchTimer = null;
-    $('#plex-search').addEventListener('input', function () {
-        var value = this.value.trim();
-        clearTimeout(plexSearchTimer);
-        plexSearchTimer = setTimeout(function () { browsePlex(value); }, 400);
-    });
-    $('#plex-back').addEventListener('click', function () {
-        if ($('#plex-search').value) { $('#plex-search').value = ''; } else { plexTrail.pop(); }
-        browsePlex();
-    });
-    $('#plex-shuffle').addEventListener('click', function () { playPlex({ shuffle: true }); });
 
     var tailscaleTimer = null;
     function showTailscale (data) {
