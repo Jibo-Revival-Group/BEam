@@ -9,6 +9,10 @@ function launchRequest(result) {
     const request = { title: typeof entities.query === 'string' ? entities.query.trim().slice(0, 160) : '',
         artist: typeof entities.artist === 'string' ? entities.artist.trim().slice(0, 120) : '' };
     if (entities.airplay === true) request.airplay = true;
+    // A MusicBrainz album or EP from BEefy: its tracks in order, each fetched from YouTube when it comes up.
+    const tracks = Array.isArray(entities.tracks) ? entities.tracks.filter(track => track && typeof track.title === 'string' && track.title.trim())
+        .slice(0, 100).map(track => ({ title: track.title.trim().slice(0, 160), artist: typeof track.artist === 'string' ? track.artist.trim().slice(0, 120) : request.artist })) : [];
+    if (tracks.length) request.tracks = tracks;
     // "... from Plex" may be said but isn't needed (a linked Plex is tried first anyway); "my Plex music" means all of it.
     const named = /^(.*?)\s*\b(?:from|on|in)\s+(?:my\s+)?[pf]lex(?:\s+(?:library|server))?$/i.exec(request.title);
     if (named) { request.title = named[1]; request.plex = true; }
@@ -35,8 +39,8 @@ class MusicSkill extends BeSkill {
         const request = launchRequest(result), generation = ++this.generation;
         this.closing = null; this.leaving = false;
         this.state = { phase: 'loading', position: 0, song: null, format: 'video', message: request.title ? 'Finding ' + request.title + '…' : request.plex ? 'Getting your music…' : 'Ask me to play a song by name.' };
-        // Plex plays a queue: Previous/Next change songs; online songs skip 15 seconds.
-        const queue = () => !!(this.client && this.client.step);
+        // A queue (Plex, or a MusicBrainz release): Previous/Next change songs; a single online song skips 15 seconds.
+        const queue = () => !!(this.client && this.client.queue);
         const actions = request.airplay ? this.airplayActions() : { toggle: () => this.toggle(),
             back: () => { if (queue()) this.skip(-1); else this.seek(-15); }, forward: () => { if (queue()) this.skip(1); else this.seek(15); } };
         actions.quieter = () => this.volume(-1); actions.louder = () => this.volume(1); actions.setVolume = fraction => this.setVolume(fraction);
@@ -89,9 +93,16 @@ class MusicSkill extends BeSkill {
         this.ui.artwork(this.client.media(song.art || '/art/' + song.id), () => { if (this.current(generation)) this.render(); });
         return this.startAt(0);
     }
-    // Plex queue: Next/Previous buttons and the end of a song. Previous on the first song starts it again.
+    // Queue: Next/Previous buttons and the end of a song. Previous on the first song starts it again.
+    // An online queue's next song is a promise (looked up on YouTube now); the last press wins.
     skip(delta) {
-        const song = this.client && this.client.step ? this.client.step(delta) : null;
+        const song = this.client && this.client.queue ? this.client.step(delta) : null;
+        if (song && song.then) {
+            const generation = this.generation, ticket = this.skipTicket = (this.skipTicket || 0) + 1;
+            const current = () => this.current(generation) && ticket === this.skipTicket;
+            song.then(next => { if (current()) return this.play(next); }).catch(error => { if (current()) this.fail(error.message); });
+            return true;
+        }
         if (song) { this.play(song); return true; }
         if (delta < 0 && this.state.song && this.session) this.startAt(0);
         return false;

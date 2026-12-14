@@ -31,7 +31,22 @@ class Client {
             request.on('error', () => finish(Error('network_unavailable')));
         });
     }
-    resolve(request) { return this.get('/api/resolve?title=' + encodeURIComponent(request.title) + '&artist=' + encodeURIComponent(request.artist || '')); }
+    resolve(request) {
+        if (!request.tracks) return this.get('/api/resolve?title=' + encodeURIComponent(request.title) + '&artist=' + encodeURIComponent(request.artist || ''));
+        this.queue = request.tracks; this.at = -1;
+        return this.step(1);
+    }
+    // A release queue: the next or previous track looked up on YouTube only now (a track it can't find is passed over),
+    // or null at either end.
+    step(delta) {
+        const at = this.at + delta;
+        if (!this.queue || at < 0 || at >= this.queue.length) return null;
+        this.at = at;
+        return this.resolve({ title: this.queue[at].title, artist: this.queue[at].artist }).catch(error => {
+            if (error.message !== 'song_not_found' || this.at !== at) throw error; // a later press moved on
+            return this.step(delta) || Promise.reject(error);
+        });
+    }
     stream(id, seconds) { return this.get('/api/stream/' + id + '?t=' + Math.max(0, seconds || 0)); }
     close() { this.closed = true; this.pending.slice().forEach(cancel => cancel()); }
 }
