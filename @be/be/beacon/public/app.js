@@ -547,7 +547,7 @@
     })();
 
     // Music › Plex: link with a code at plex.tv/link, then browse the owner's music and play it on Jibo.
-    var plexTimer = null, plexTrail = [];
+    var plexTimer = null, plexTrail = [], plexShown = '';
     function showPlex (data) {
         var line = $('#plex-state'), code = $('#plex-code');
         code.hidden = !data.code;
@@ -560,18 +560,43 @@
             code.textContent = data.code;
         } else {
             line.textContent = data.expired ? 'The code ran out. Connect again for a new one.' :
-                data.server ? 'Connected to ' + data.server.name + '.' :
-                data.linked ? 'Connected to Plex, but Jibo couldn’t find your server on this Wi-Fi. Enter its address below.' : 'Not connected.';
+                data.library ? 'Playing from “' + data.library.title + '” on ' + data.library.server + '.' :
+                data.linked || data.server ? 'Connected to Plex. Pick the music library Jibo should use.' : 'Not connected.';
         }
         $('#plex-link').hidden = !!data.code || !!data.linked;
         $('#plex-disconnect').hidden = !data.linked && !data.server;
-        var browser = $('#plex-browser'), wasHidden = browser.hidden;
-        browser.hidden = !data.server;
-        if (data.server && wasHidden) { plexTrail = []; browsePlex(); }
+        $('#plex-change').hidden = !data.library;
+        var picker = $('#plex-picker'), choose = !data.library && !!(data.linked || data.server);
+        if (choose && picker.hidden) { loadPlexLibraries(); }
+        picker.hidden = !choose;
+        var browser = $('#plex-browser'), shown = data.library ? data.library.server + '/' + data.library.title : '';
+        browser.hidden = !data.library;
+        if (shown && shown !== plexShown) { plexTrail = []; browsePlex(); }
+        plexShown = shown;
         clearTimeout(plexTimer);
         if (data.code && state.panel === 'etc') { plexTimer = setTimeout(function () { loadPlex().catch(reportError); }, 3000); }
     }
     function loadPlex () { return api('GET', '/api/plex').then(showPlex); }
+    // Only music libraries are listed (servers without one aren't offered); picking one is what Jibo plays from.
+    function loadPlexLibraries () {
+        var list = $('#plex-libraries'), status = $('#plex-libraries-status');
+        list.innerHTML = ''; status.textContent = 'Looking for your music libraries…';
+        return api('GET', '/api/plex/libraries').then(function (data) {
+            data.items.forEach(function (item) {
+                var li = el('li');
+                li.appendChild(el('span', null, item.title + ' — ' + item.serverName));
+                var use = el('button', 'btn btn-primary', 'Use'); use.type = 'button';
+                use.setAttribute('aria-label', 'Use ' + item.title + ' on ' + item.serverName);
+                use.addEventListener('click', function () {
+                    use.disabled = true;
+                    api('POST', '/api/plex/library', { server: item.server, key: item.key }).then(showPlex).catch(reportError).then(function () { use.disabled = false; });
+                });
+                li.appendChild(use);
+                list.appendChild(li);
+            });
+            status.textContent = data.items.length ? '' : 'Jibo couldn’t find a music library on your Plex servers. Check that your server is on, or enter its address below.';
+        }).catch(function (error) { status.textContent = error.message; });
+    }
     function browsePlex (query) {
         var at = plexTrail[plexTrail.length - 1];
         var path = '/api/plex/browse' + (query ? '?q=' + encodeURIComponent(query) : at ? '?key=' + encodeURIComponent(at.key) : '');
@@ -608,6 +633,9 @@
     $('#plex-link').addEventListener('click', function () {
         var button = this; button.disabled = true;
         api('POST', '/api/plex/link').then(showPlex).catch(reportError).then(function () { button.disabled = false; });
+    });
+    $('#plex-change').addEventListener('click', function () {
+        $('#plex-picker').hidden = false; loadPlexLibraries();
     });
     $('#plex-disconnect').addEventListener('click', function () {
         if (!window.confirm('Disconnect Plex? Jibo forgets your Plex sign-in and server.')) { return; }

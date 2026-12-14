@@ -32,23 +32,35 @@ const routes = {
         { name: 'Home', provides: 'server', owned: true, clientIdentifier: 'home', connections: [
             { local: false, relay: true, uri: 'https://relay.plex.direct:8443' },
             { local: false, address: '203.0.113.5', port: 32400, uri: 'https://203-0-113-5.abc.plex.direct:32400' },
-            { local: true, address: '127.0.0.1', port: 0, uri: 'https://127-0-0-1.abc.plex.direct:0' }] }],
+            { local: true, address: '127.0.0.1', port: 0, uri: 'https://127-0-0-1.abc.plex.direct:0' }] },
+        // Reachable, but no music library: never offered, never saved.
+        { name: 'Movies', provides: 'server', owned: true, clientIdentifier: 'movies', accessToken: 'movie-tok', connections: [{ local: true, address: '127.0.0.1', port: 0 }] }],
     'GET /identity': () => ({ MediaContainer: { machineIdentifier: 'home' } }),
-    'GET /library/sections': () => ({ MediaContainer: { Directory: [{ key: '1', type: 'artist' }, { key: '2', type: 'movie' }] } }),
+    'GET /library/sections': () => ({ MediaContainer: { Directory: [{ key: '1', type: 'artist', title: 'Music' }, { key: '2', type: 'movie', title: 'Films' }]
+        .concat(oneLibrary ? [] : [{ key: '3', type: 'artist', title: 'Audiobooks' }]).filter(d => !noMusic || d.type !== 'artist') } }),
     'GET /hubs/search': query => ({ MediaContainer: { Hub: [
         { type: 'track', Metadata: /blue/i.test(query) ? [track('12', 'Blue Album', 'Other', 'Someone', 1)] : /yesterday/i.test(query) ? [track('5', 'Yesterday', 'Circuit Songs', 'Robot Choir', 3), track('15', 'Yesterday', 'Covers', 'Test Band', 1)] : [] },
         { type: 'album', Metadata: /blue/i.test(query) ? [{ ratingKey: '10', type: 'album', title: 'Blue Album', parentTitle: 'Test Band' }] : [] },
-        { type: 'movie', Metadata: [{ ratingKey: '99', type: 'movie', title: 'Blue Album' }] }] } }),
+        { type: 'movie', Metadata: [{ ratingKey: '99', type: 'movie', title: 'Blue Album' }] },
+        { type: 'album', Metadata: /blue/i.test(query) ? [{ ratingKey: '30', type: 'album', title: 'Blue Album', parentTitle: 'Narrator', librarySectionID: 3 }] : [] }] } }),
     'GET /library/metadata/10/children': () => ({ MediaContainer: { Metadata: [track('11', 'Morning Light', 'Blue Album', 'Test Band', 1), track('12', 'Paper Boats', 'Blue Album', 'Test Band', 2)] } }),
     'GET /library/metadata/10': () => ({ MediaContainer: { Metadata: [{ ratingKey: '10', type: 'album', title: 'Blue Album', parentTitle: 'Test Band' }] } }),
     'GET /library/metadata/6': () => ({ MediaContainer: { Metadata: [{ ratingKey: '6', type: 'artist', title: 'Test Band' }] } }),
     'GET /library/metadata/6/allLeaves': () => ({ MediaContainer: { Metadata: [track('11', 'a', 'Blue Album', 'Test Band', 1), track('12', 'b', 'Blue Album', 'Test Band', 2), track('8', 'c', 'Red', 'Test Band', 1)] } }),
-    'GET /library/sections/1/all': () => ({ MediaContainer: { Metadata: [track('3', 'x', 'A', 'B', 1), track('4', 'y', 'A', 'B', 2)] } })
+    'GET /library/sections/1/all': () => ({ MediaContainer: { Metadata: [track('3', 'x', 'A', 'B', 1), track('4', 'y', 'A', 'B', 2)] } }),
+    'GET /library/sections/3/all': () => ({ MediaContainer: { Metadata: [track('20', 'chapter', 'Book', 'Narrator', 1)] } })
 };
+let oneLibrary = false, noMusic = false;
+// A second server with films only.
+const movies = http.createServer((req, res) => {
+    const pathname = req.url.split('?')[0];
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(pathname === '/identity' ? { MediaContainer: { machineIdentifier: 'movies' } } : pathname === '/library/sections' ? { MediaContainer: { Directory: [{ key: '7', type: 'movie', title: 'Films' }] } } : {}));
+});
 const seen = [];
 const server = http.createServer((req, res) => {
     const parts = req.url.split('?'), handler = routes[req.method + ' ' + parts[0]];
-    seen.push({ path: parts[0], token: req.headers['x-plex-token'], client: req.headers['x-plex-client-identifier'] });
+    seen.push({ path: parts[0], query: parts[1] || '', token: req.headers['x-plex-token'], client: req.headers['x-plex-client-identifier'] });
     res.writeHead(handler ? 200 : 404, { 'Content-Type': 'application/json' });
     res.end(handler ? JSON.stringify(handler(decodeURIComponent(parts[1] || ''))) : '{}');
 });
@@ -56,17 +68,17 @@ const server = http.createServer((req, res) => {
 const realRequest = https.request;
 https.request = (options, callback) => http.request(Object.assign({}, options, { protocol: 'http:', hostname: '127.0.0.1', host: null, port: port, ca: null }), callback);
 
-server.listen(0, '127.0.0.1', () => {
+movies.listen(0, '127.0.0.1', () => server.listen(0, '127.0.0.1', () => {
     port = server.address().port;
-    routes['GET /api/v2/resources'] = (original => () => { const list = original(); list[2].connections[2].port = port; return list; })(routes['GET /api/v2/resources']);
-    run().then(() => { https.request = realRequest; server.close(); console.log('plex tests passed'); },
+    routes['GET /api/v2/resources'] = (original => () => { const list = original(); list[2].connections[2].port = port; list[3].connections[0].port = movies.address().port; return list; })(routes['GET /api/v2/resources']);
+    run().then(() => { https.request = realRequest; server.close(); movies.close(); console.log('plex tests passed'); },
         error => { console.error(error); process.exit(1); });
-});
+}));
 
 function run () {
     // Server choice: owned first, this Wi-Fi's plain address first, relays and players never.
     const list = plex.candidates(routes['GET /api/v2/resources']());
-    assert.deepStrictEqual(list.map(c => c.uri), ['http://127.0.0.1:' + port, 'https://127-0-0-1.abc.plex.direct:0', 'https://203-0-113-5.abc.plex.direct:32400', 'http://10.9.9.9:1', 'https://x.plex.direct:1']);
+    assert.deepStrictEqual(list.map(c => c.uri), ['http://127.0.0.1:' + port, 'https://127-0-0-1.abc.plex.direct:0', 'https://203-0-113-5.abc.plex.direct:32400', 'http://127.0.0.1:' + movies.address().port, 'http://10.9.9.9:1', 'https://x.plex.direct:1']);
     // Best match: an exact name wins (artist > album > song); "by <artist>" picks that artist's song.
     const items = [{ type: 'track', title: 'Blue Album', grandparentTitle: 'X' }, { type: 'album', title: 'Blue Album', parentTitle: 'Test Band' }, { type: 'artist', title: 'Blue' }];
     assert.strictEqual(plex.best(items, 'blue album').type, 'album');
@@ -83,17 +95,41 @@ function run () {
         assert.strictEqual(song.id, 'yt'); assert.deepStrictEqual(online, ['Hello']);
         return new MusicSkill().find({ title: '', artist: '', plex: true }, now).then(() => assert.fail('played'), error => assert.strictEqual(error.message, 'plex_not_linked'));
     }).then(() => plex.startLink()).then(data => {
-        assert.deepStrictEqual(data, { linked: false, server: null, code: 'AB12' });
+        assert.deepStrictEqual(data, { linked: false, server: null, library: null, code: 'AB12' });
         return plex.check();
     }).then(data => {
         assert.strictEqual(data.linked, false, 'still waiting for the owner');
         assert.strictEqual(data.code, 'AB12');
         return plex.check();
     }).then(data => {
-        assert.deepStrictEqual(data, { linked: true, server: { name: 'Home', address: 'http://127.0.0.1:' + port }, code: null });
+        // Two music libraries on the account: nothing is picked for the owner, and Plex isn't set up yet.
+        assert.deepStrictEqual(data, { linked: true, server: null, library: null, code: null });
         assert.ok(seen.filter(s => s.path === '/api/v2/resources')[0].token === TOKEN);
         assert.strictEqual(fs.statSync(plex.file()).mode & 0o777, 0o600, 'the token file is private');
+        assert.strictEqual(plex.linked(), false, 'no library chosen: not set up');
+        assert.strictEqual(plex.route('@be/radio', { asr: { text: 'play some music' }, match: {} }), null, 'no library chosen: the radio');
+        assert.throws(() => plex.play({}), /plex_not_linked/);
+        return new MusicSkill().find({ title: 'blue album', artist: '' }, now);
+    }).then(song => {
+        assert.strictEqual(song.id, 'yt', 'no library chosen: online as before'); online.length = 0; online.push('Hello');
+        return plex.libraries();
+    }).then(list => {
+        // Only music libraries, with their server; the films-only server and the unreachable shared one aren't offered.
+        assert.deepStrictEqual(list, [{ server: 'home', serverName: 'Home', key: '1', title: 'Music' }, { server: 'home', serverName: 'Home', key: '3', title: 'Audiobooks' }]);
+        assert.ok(JSON.stringify(list).indexOf(TOKEN) < 0);
+        return plex.chooseLibrary({ server: 'movies', key: '7' }).then(() => assert.fail('chose films'), error => {
+            assert.strictEqual(error.status, 400);
+            return plex.chooseLibrary({ server: 'home', key: '2' });
+        }).then(() => assert.fail('chose a movie library'), error => {
+            assert.strictEqual(error.status, 400);
+            return plex.chooseLibrary({ server: 'home', key: '1' });
+        });
+    }).then(data => {
+        assert.deepStrictEqual(data, { linked: true, server: { name: 'Home', address: 'http://127.0.0.1:' + port }, library: { title: 'Music', server: 'Home' }, code: null });
         assert.ok(JSON.stringify(data).indexOf(TOKEN) < 0, 'BEacon never gets the token back');
+        const saved = JSON.parse(fs.readFileSync(plex.file(), 'utf8'));
+        assert.deepStrictEqual([saved.server.id, saved.server.uri, saved.section.key, saved.section.title], ['home', 'http://127.0.0.1:' + port, '1', 'Music'], 'the choice persists');
+        assert.strictEqual(fs.statSync(plex.file()).mode & 0o777, 0o600);
         // Linked: a plain "play Blue Album" finds it in Plex; a song Plex doesn't have plays online.
         const skill = new MusicSkill();
         return skill.find({ title: 'blue album', artist: '' }, now).then(song => {
@@ -123,10 +159,12 @@ function run () {
         assert.deepStrictEqual(songs.map(s => s.id).sort(), ['11', '12', '8'], 'an artist plays all their songs');
         return plex.tracks({});
     }).then(songs => {
-        assert.deepStrictEqual(songs.map(s => s.id).sort(), ['3', '4'], 'no name: everything in the music libraries');
+        assert.deepStrictEqual(songs.map(s => s.id).sort(), ['3', '4'], 'shuffle: only the chosen library (not Audiobooks)');
+        assert.ok(!seen.some(s => s.path === '/library/sections/3/all'), 'the other music library is never read');
+        assert.ok(seen.filter(s => s.path === '/hubs/search').every(s => /(^|&)sectionId=1(&|$)/.test(s.query)), 'search asks the chosen library only');
         return plex.tracks({ title: 'nothing like it' }).then(() => assert.fail('found'), error => assert.strictEqual(error.message, 'song_not_found'));
     }).then(() => plex.browse(null, 'blue')).then(rows => {
-        assert.deepStrictEqual(rows.map(r => r.type + ':' + r.key), ['track:12', 'album:10'], 'search shows music only');
+        assert.deepStrictEqual(rows.map(r => r.type + ':' + r.key), ['track:12', 'album:10'], 'search shows music only, from the chosen library');
         assert.throws(() => plex.play({ key: '../x' }), /Unknown item/);
         plex.play({ key: '10' });
         assert.deepStrictEqual(launched.pop().result.nlu, { intent: 'playSong', entities: { plex: true, key: '10', shuffle: false } });
@@ -151,15 +189,31 @@ function run () {
             assert.strictEqual(skill.skip(-1), true); assert.deepStrictEqual(skill.played, ['restart 0', '12', '11']);
         });
     }).then(() => {
+        // The saved address stops answering: Jibo finds the same server (by id) among the account's addresses.
+        const config = JSON.parse(fs.readFileSync(plex.file(), 'utf8'));
+        config.server.uri = 'http://10.255.255.1:32400'; fs.writeFileSync(plex.file(), JSON.stringify(config));
+        return plex.tracks({ title: 'blue album' }).then(songs => {
+            assert.deepStrictEqual(songs.map(s => s.id), ['11', '12']);
+            assert.strictEqual(JSON.parse(fs.readFileSync(plex.file(), 'utf8')).server.uri, 'http://127.0.0.1:' + port, 'the new address is saved');
+        });
+    }).then(() => {
         const data = plex.disconnect();
-        assert.deepStrictEqual(data, { linked: false, server: null, code: null });
+        assert.deepStrictEqual(data, { linked: false, server: null, library: null, code: null });
         assert.deepStrictEqual(Object.keys(JSON.parse(fs.readFileSync(plex.file(), 'utf8'))), ['clientId']);
         return plex.setServer('http://user:pw@host');
     }).then(() => assert.fail('accepted'), error => {
         assert.strictEqual(error.status, 400, error.message);
         return plex.setServer('127.0.0.1:' + port);
     }).then(data => {
+        assert.strictEqual(data.library, null, 'two music libraries there: the owner picks');
+        return plex.libraries();
+    }).then(list => {
+        assert.deepStrictEqual(list.map(l => l.key), ['1', '3'], 'a typed address lists only that server');
+        oneLibrary = true;
+        return plex.setServer('127.0.0.1:' + port);
+    }).then(data => {
         assert.deepStrictEqual(data.server, { name: '127.0.0.1', address: 'http://127.0.0.1:' + port }, 'a typed address works without an account');
+        assert.deepStrictEqual(data.library, { title: 'Music', server: '127.0.0.1' }, 'its only music library is picked by itself');
         // A Plex that's off (nothing answers the connection): online within ~2 s, then at once for the next minute.
         const config = JSON.parse(fs.readFileSync(plex.file(), 'utf8')), reachable = config.server.uri;
         config.server.uri = 'http://10.255.255.1:32400'; fs.writeFileSync(plex.file(), JSON.stringify(config));
@@ -174,5 +228,12 @@ function run () {
                 return plex.tracks({ title: 'blue album' });
             });
         }).then(songs => assert.deepStrictEqual(songs.map(s => s.id), ['11', '12'], 'a server that answers plays from Plex as before'));
-    });
+    }).then(() => plex.linkToken(TOKEN)).then(data => {
+        assert.deepStrictEqual(data.library, { title: 'Music', server: 'Home' }, 'one music library on the account: picked by itself');
+        noMusic = true;
+        return plex.linkToken(TOKEN);
+    }).then(data => {
+        assert.deepStrictEqual([data.linked, data.server, data.library], [true, null, null], 'no music anywhere: no server is saved');
+        return plex.libraries();
+    }).then(list => assert.deepStrictEqual(list, []));
 }

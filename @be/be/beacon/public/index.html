@@ -206,7 +206,13 @@
         <p class="plex-code" id="plex-code" hidden></p>
         <div class="form-row">
             <button class="btn btn-primary" type="button" id="plex-link">Connect Plex</button>
+            <button class="btn" type="button" id="plex-change" hidden>Change</button>
             <button class="btn" type="button" id="plex-disconnect" hidden>Disconnect</button>
+        </div>
+        <div id="plex-picker" hidden>
+            <p class="hint">Pick the music library Jibo plays from.</p>
+            <ul class="memory-list" id="plex-libraries"></ul>
+            <p class="hint" id="plex-libraries-status" role="status"></p>
         </div>
         <div class="form-row"><label for="plex-server">Server address</label><input id="plex-server" maxlength="200" placeholder="192.168.1.20" autocomplete="off"><button class="btn" type="button" id="plex-server-save">Use this server</button></div>
         <p class="hint">Jibo finds your server on your Wi-Fi by himself. If he can’t, enter its address.</p>

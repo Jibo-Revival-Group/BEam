@@ -18,6 +18,7 @@ const PLEX_TV = 'https://plex.tv';
 let pin = null; // the code on BEacon while the owner links: { id, code, expires }
 let authorities = null;
 let down = { uri: '', until: 0 }; // a server that didn't answer: Music goes online at once for a minute
+let offered = {}; // the servers behind the last library list, by id, so choosing one needs no second search
 
 function fail (message, status) { const error = new Error(message); error.status = status || 400; return error; }
 function file () { return path.join(paths.dataDir(), 'plex.json'); }
@@ -76,7 +77,8 @@ function request (method, address, token, timeoutMs, connectMs) {
 
 function status () {
     const config = read();
-    return { linked: !!config.token, server: config.server ? { name: config.server.name, address: config.server.uri } : null, code: pin ? pin.code : null };
+    return { linked: !!config.token, server: config.server ? { name: config.server.name, address: config.server.uri } : null,
+        library: config.server && config.section ? { title: config.section.title, server: config.server.name } : null, code: pin ? pin.code : null };
 }
 
 // Linking: show a 4-character code; the owner enters it at plex.tv/link, BEacon polls until it's used.
@@ -98,10 +100,46 @@ function check () {
     });
 }
 function linkToken (token) {
-    const config = read(); config.token = token; config.server = null; write(config);
-    return request('GET', PLEX_TV + '/api/v2/resources?includeHttps=1', token)
-        .then(resources => findServer(candidates(resources)), () => null)
-        .then(server => { const saved = read(); saved.server = server; write(saved); return status(); });
+    const config = read(); config.token = token; config.server = null; config.section = null; config.manual = false; write(config);
+    // Only one music library on the whole account: that's the one. Otherwise the owner picks in BEacon.
+    return libraries().then(list => list.length === 1 ? chooseLibrary(list[0]).catch(() => status()) : status(), () => status());
+}
+
+// Every music ('artist') library Jibo can reach: on each of the account's servers, or only on the typed address.
+// Servers without a music library are never offered.
+function libraries () {
+    const config = read();
+    let servers;
+    if (config.manual || !config.token) {
+        if (!config.server) return Promise.reject(Error('plex_not_linked'));
+        servers = Promise.resolve([config.server]);
+    } else {
+        servers = request('GET', PLEX_TV + '/api/v2/resources?includeHttps=1', config.token).then(resources => {
+            const byId = {}, order = [];
+            candidates(resources).forEach(c => { if (!byId[c.id]) { byId[c.id] = []; order.push(c.id); } byId[c.id].push(c); });
+            return Promise.all(order.map(id => findServer(byId[id])));
+        });
+    }
+    return servers.then(list => Promise.all(list.filter(Boolean).map(server =>
+        request('GET', server.uri + '/library/sections', server.token || config.token || null, 8000, 2000)
+            .then(data => ((data.MediaContainer || {}).Directory || []).filter(d => d.type === 'artist')
+                .map(d => ({ server: server.id, serverName: server.name, key: String(d.key), title: d.title || 'Music' })), () => [])
+            .then(found => { if (found.length) offered[server.id] = server; return found; })
+    ))).then(lists => [].concat.apply([], lists));
+}
+// The owner's pick (from the list above): Jibo plays only that library on that server.
+function chooseLibrary (body) {
+    body = body || {};
+    const server = offered[body.server], key = String(body.key || '');
+    if (!server || !/^\d{1,12}$/.test(key)) return Promise.reject(fail('Pick one of the music libraries listed.'));
+    const config = read();
+    return request('GET', server.uri + '/library/sections', server.token || config.token || null, 8000, 2000).then(data => {
+        const section = ((data.MediaContainer || {}).Directory || []).filter(d => d.type === 'artist' && String(d.key) === key)[0];
+        if (!section) throw fail('That isn’t a music library on ' + server.name + '.');
+        const saved = read(); saved.server = server; saved.section = { key: key, title: section.title || 'Music' }; write(saved);
+        down = { uri: '', until: 0 };
+        return status();
+    }, error => { throw error.status ? error : fail(message(error), 502); });
 }
 
 // The owner's servers, with this Wi-Fi's addresses first (plain http to the LAN address, then
@@ -122,7 +160,7 @@ function candidates (resources) {
 function findServer (list) {
     if (!list.length) return Promise.resolve(null);
     const next = list[0];
-    return request('GET', next.uri + '/identity', null, 4000).then(data => {
+    return request('GET', next.uri + '/identity', null, 4000, 2000).then(data => {
         const id = data.MediaContainer && data.MediaContainer.machineIdentifier;
         if (next.id && id !== next.id) throw Error('plex_error');
         return { name: next.name, uri: next.uri, id: next.id || id, token: next.token || undefined };
@@ -140,8 +178,9 @@ function setServer (address) {
     return request('GET', uri + '/identity', null, 5000).then(data => {
         const config = read();
         config.server = { name: parsed.hostname, uri: uri, id: data.MediaContainer && data.MediaContainer.machineIdentifier };
+        config.section = null; config.manual = true;
         write(config);
-        return status();
+        return libraries().then(list => list.length === 1 ? chooseLibrary(list[0]).catch(() => status()) : status(), () => status());
     }, () => { throw fail('Jibo couldn’t reach a Plex server at that address.', 502); });
 }
 function disconnect () {
@@ -152,18 +191,34 @@ function disconnect () {
 
 function server () {
     const config = read();
-    if (!config.server) throw Error('plex_not_linked');
+    if (!config.server || !config.section) throw Error('plex_not_linked');
     // A shared server has its own access token; the owner's account token works for their own.
     return { uri: config.server.uri, token: config.server.token || config.token || '' };
 }
-function library (pathname) {
+function library (pathname, retried) {
     let target;
     try { target = server(); } catch (error) { return Promise.reject(error); }
     if (down.uri === target.uri && Date.now() < down.until) return Promise.reject(Error('network_unavailable'));
     return request('GET', target.uri + pathname, target.token, 15000, 2000).then(data => data.MediaContainer || {}, error => {
-        if (error.message === 'network_unavailable') down = { uri: target.uri, until: Date.now() + 60000 };
-        throw error;
+        if (error.message !== 'network_unavailable') throw error;
+        // The server may have a new address: look for the same server (by id) among the account's before giving up.
+        return (retried ? Promise.resolve(false) : refind()).then(moved => {
+            if (moved) return library(pathname, true);
+            down = { uri: target.uri, until: Date.now() + 60000 };
+            throw error;
+        });
     });
+}
+function refind () {
+    const config = read();
+    if (!config.token || config.manual || !config.server || !config.server.id) return Promise.resolve(false);
+    return request('GET', PLEX_TV + '/api/v2/resources?includeHttps=1', config.token, 8000)
+        .then(resources => findServer(candidates(resources).filter(c => c.id === config.server.id && c.uri !== config.server.uri)), () => null)
+        .then(found => {
+            const saved = read();
+            if (!found || !saved.server || saved.server.id !== found.id) return false;
+            saved.server.uri = found.uri; write(saved); return true;
+        });
 }
 function withToken (pathname) {
     const target = server();
@@ -191,13 +246,14 @@ function row (item) {
     return { key: String(item.ratingKey), type: item.type, title: item.title || '', subtitle: subtitle || '' };
 }
 const MUSIC = ['artist', 'album', 'track'];
-function sections () {
-    return library('/library/sections').then(data => (data.Directory || []).filter(d => d.type === 'artist').map(d => d.key));
-}
+function section () { const config = read(); return config.section ? config.section.key : ''; }
 function search (query) {
-    return library('/hubs/search?limit=10&query=' + encodeURIComponent(query)).then(data => {
+    const key = section();
+    return library('/hubs/search?limit=10&sectionId=' + key + '&query=' + encodeURIComponent(query)).then(data => {
         const items = [];
-        (data.Hub || []).forEach(hub => (hub.Metadata || []).forEach(item => { if (MUSIC.indexOf(item.type) >= 0) items.push(item); }));
+        (data.Hub || []).forEach(hub => (hub.Metadata || []).forEach(item => {
+            if (MUSIC.indexOf(item.type) >= 0 && (item.librarySectionID === undefined || String(item.librarySectionID) === key)) items.push(item);
+        }));
         return items;
     });
 }
@@ -208,11 +264,7 @@ function browse (key, query) {
         if (!/^\d{1,12}$/.test(String(key))) return Promise.reject(fail('Unknown item.'));
         return library('/library/metadata/' + key + '/children').then(data => (data.Metadata || []).filter(i => MUSIC.indexOf(i.type) >= 0).map(row));
     }
-    return sections().then(keys => Promise.all(keys.map(k => library('/library/sections/' + k + '/all?type=8&sort=titleSort')))).then(lists => {
-        const items = [];
-        lists.forEach(list => (list.Metadata || []).forEach(item => items.push(row(item))));
-        return items;
-    });
+    return library('/library/sections/' + section() + '/all?type=8&sort=titleSort').then(list => (list.Metadata || []).map(row));
 }
 
 function normal (text) { return String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
@@ -237,8 +289,8 @@ function tracks (request) {
         .then(items => best(items, request.title, request.artist) || (request.artist ? search(request.title).then(more => best(more, request.title, request.artist)) : null));
     let list;
     if (!found) {
-        list = sections().then(keys => Promise.all(keys.map(k => library('/library/sections/' + k + '/all?type=10&sort=random&X-Plex-Container-Start=0&X-Plex-Container-Size=300'))))
-            .then(results => shuffle([].concat.apply([], results.map(r => r.Metadata || []))));
+        list = library('/library/sections/' + section() + '/all?type=10&sort=random&X-Plex-Container-Start=0&X-Plex-Container-Size=300')
+            .then(result => shuffle(result.Metadata || []));
     } else {
         list = found.then(item => {
             if (!item) return [];
@@ -257,7 +309,7 @@ function tracks (request) {
     });
 }
 
-function linked () { return !!read().server; }
+function linked () { const config = read(); return !!(config.server && config.section); }
 // "Play some music" (and "shuffle my music") opens the radio; with Plex linked it shuffles the owner's Plex music instead.
 const ANY_MUSIC = /^(?:(?:hey )?jibo,? )?(?:please )?(?:play|shuffle) (?:(?:some|my|a|any|all|the|of) )*(?:music|songs?|tunes)(?: please)?[.!?]*$/i;
 function route (skillName, data) {
@@ -287,5 +339,5 @@ function message (error) {
 }
 
 module.exports = { status: status, linked: linked, route: route, startLink: startLink, check: check, linkToken: linkToken, candidates: candidates, findServer: findServer,
-    setServer: setServer, disconnect: disconnect, browse: browse, best: best, tracks: tracks, streamUrl: streamUrl, artUrl: artUrl,
+    setServer: setServer, libraries: libraries, chooseLibrary: chooseLibrary, disconnect: disconnect, browse: browse, best: best, tracks: tracks, streamUrl: streamUrl, artUrl: artUrl,
     play: play, message: message, file: file };
