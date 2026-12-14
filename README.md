@@ -37,7 +37,7 @@ only lists `@be/be` as a launchable skill and OTA of `@be/be` ships the packs.
 
 ## New Be Skills
 
-- Recipe (aka Cooking): Cooking Videos inside Jibo
+- Recipes (aka Cooking): moved to the Store as its own skill ([JiboRecipes](https://github.com/ZaneThePython/JiboRecipes))
 - Music: Say “Hey Jibo, play Yes I'm A Mess” to search and play songs online, with video or album layouts. See [built-in music](docs/examples/music.md).
 - Bad Apple: Bad Apple!! PV fullscreen on the face; swipe down to exit
 - Doom: (paused) Playable shareware DOOM — not currently on the menu

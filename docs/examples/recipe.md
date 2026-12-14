@@ -4,6 +4,10 @@ The **largest** skill added in this repo: voice-driven cooking with category men
 
 Use Recipe when you need **flows, mims, and NLU** — not for a simple fullscreen clip.
 
+Recipes is now a Store skill, no longer built into BEam: its source lives in
+[ZaneThePython/JiboRecipes](https://github.com/ZaneThePython/JiboRecipes) (`recipe/`). Paths below are relative to
+that folder. Its cooking videos are too big for a Store ZIP, so they are downloaded on first play.
+
 ## What it does
 
 - Category menus (Chicken, Beef, Dessert, etc.).
@@ -21,7 +25,7 @@ src/flows/            .flow graphs (jibo-flow)
 src/models/RecipeModel.ts   merges source + curated JSON
 data/source/          full recipe records
 data/curated/         videoURL + step timestamps (overrides source)
-video/*.mp4           bundled cooking videos
+../video/*.mp4        cooking videos (downloaded on first play, not in the ZIP)
 mims/, rules/         voice / behavior assets
 ```
 
@@ -31,7 +35,7 @@ Recipe uses **`jibo.face.views.addView`** and PIXI sprites — see [patterns/fac
 
 Do **not** duplicate the full procedure here. The skill ships an authoritative guide:
 
-**[@be/recipe/ADD.md](../../@be/be/skills/recipe/ADD.md)**
+**[recipe/ADD.md](https://github.com/ZaneThePython/JiboRecipes/blob/master/recipe/ADD.md)**
 
 Summary of that process:
 
@@ -46,14 +50,14 @@ Summary of that process:
 
 ```bash
 node @be/be/node_modules/jibo-dev/build-recipe.js \
-  /path/to/@be/be/skills/recipe
+  /path/to/JiboRecipes/recipe
 ```
 
 Recipe’s original toolchain (`jibo-dev watch`) targets older jibo 5.x; this repo uses the **gulp-free browserify script** above with jibo 14 / be-framework 11.
 
 ## Main menu
 
-**Cooking** button — `"destination": "recipe"` in `main-menu-verbal.json`.
+The Store pack's own menu button (`manifest.json`), like every custom skill.
 
 ## Video URL resolution
 
@@ -75,6 +79,6 @@ See [patterns/assets-and-video.md](../patterns/assets-and-video.md).
 
 ## Related
 
-- [ADD.md](../../@be/be/skills/recipe/ADD.md) — add recipes
+- [ADD.md](https://github.com/ZaneThePython/JiboRecipes/blob/master/recipe/ADD.md) — add recipes
 - [patterns/face-ui.md](../patterns/face-ui.md) — PIXI video path
 - [patterns/assets-and-video.md](../patterns/assets-and-video.md)

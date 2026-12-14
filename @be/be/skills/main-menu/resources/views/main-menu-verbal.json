@@ -111,23 +111,6 @@
                 }
             },
             {
-                "id": "recipe",
-                "label": "Cooking",
-                "colors": ["0xFF892F", "0xAF4123"],
-                "iconSrc": "resources/icons/pizza.png",
-                "action": {
-                    "type": "utterance",
-                    "data":{
-                        "utterance": {
-                            "intent": "loadMenu",
-                            "entities": {
-                                "destination": "recipe"
-                            }
-                        }
-                    }
-                }
-            },
-            {
                 "id": "gallery",
                 "label": "Gallery",
                 "colors": ["0x8EDD40", "0x31732A"],

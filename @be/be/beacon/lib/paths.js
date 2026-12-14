@@ -80,8 +80,6 @@ function texturesDir () {
  * jibo-anim-db-animations — same 720×720 pixels as Default_Eye — so leaving
  * that file alone makes the face snap back to the stock eye after an anim.
  * A few skills ship their own White_Eye / white-eye copies of the same image.
- *
- * Recipe's White_Eye.png is a different asset and is intentionally omitted.
  */
 function eyeAliasCandidates () {
     const skills = skillsRoot();

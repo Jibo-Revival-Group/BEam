@@ -38,7 +38,7 @@ Guidelines:
 - **Baseline profile** — widest hardware/software decode support.
 - **Avoid AV1** — fails or stutters on old Electron even if it plays on a dev machine.
 
-Recipe’s existing videos target **1280×720** H.264; see `@be/recipe/ADD.md` Step 1 for the same advice.
+Recipe’s existing videos target **1280×720** H.264; see Recipes' `recipe/ADD.md` (JiboRecipes repo) Step 1 for the same advice.
 
 ## Shipping files
 

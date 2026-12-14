@@ -2,6 +2,7 @@
 // BEefy sends changes that need beta robot code (until the next OTA) only when the robot's CONTEXT has runtime.beta;
 // the face's context provider adds it only on the robot at exactly 192.168.7.163. Every robot is local-first once
 // BEacon has imported the cloud's settings: runtime.localFirst carries report-settings.json (none before the import).
+// runtime.skills lists the installed Store skills, so BEefy can open one or point to the Store.
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -46,10 +47,15 @@ fs.unlinkSync(file); fs.rmdirSync(dir);
     provider.getRuntimeContext = () => Promise.resolve({ loop: { users: [] } });
     ContextProvider.localFirstSettings = () => null;
     ContextProvider.isBetaTester = () => false;
+    ContextProvider.customSkills = () => null;
     assert.deepStrictEqual((await provider.getContext([])).runtime, { loop: { users: [] } }, 'before the import: no beta and no localFirst key');
     ContextProvider.localFirstSettings = () => saved;
     assert.deepStrictEqual((await provider.getContext([])).runtime, { loop: { users: [] }, localFirst: saved }, 'any robot after the import');
     ContextProvider.isBetaTester = () => true;
     assert.deepStrictEqual((await provider.getContext([])).runtime, { loop: { users: [] }, beta: true, localFirst: saved });
-    console.log('PASS only 192.168.7.163 is tagged beta; every robot sends its local-first report settings once imported');
+    ContextProvider.customSkills = () => [];
+    assert.deepStrictEqual((await provider.getContext([])).runtime.skills, [], 'no Store skills installed is still sent');
+    ContextProvider.customSkills = () => ['@be/recipe'];
+    assert.deepStrictEqual((await provider.getContext([])).runtime.skills, ['@be/recipe'], 'installed Store skills');
+    console.log('PASS only 192.168.7.163 is tagged beta; every robot sends its local-first report settings once imported and its Store skills');
 })().catch((err) => { console.error(err); process.exitCode = 1; });

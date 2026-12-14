@@ -42,7 +42,6 @@
       "@be/introductions",
       "@be/remote",
       "@be/nimbus",
-      "@be/recipe",
       "@be/surprises-date",
       "@be/surprises-ota",
       "@be/surprises-report",
