@@ -80,12 +80,45 @@ test('misheard artist names and spaced titles match (alyzea), made-up artists st
     // exact > without spaces/punctuation/accents > near miss > sound-alike (artists only)
     assert.deepStrictEqual([loose.fit('dream OS', 'dream os'), loose.fit('reflections', 'r e f l e c t i o n s'), loose.fit('Beyonce', 'Beyoncé'),
         loose.fit('simon and garfunkel', 'Simon & Garfunkel'), loose.fit('maroon five', 'Maroon 5'), loose.fit('beatles', 'The Beatles'),
-        loose.fit('hello', 'Hello (feat. Someone)')], [1, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9]);
+        loose.fit('hello', 'Hello (feat. Someone)')], [1, 0.9, 0.9, 0.9, 0.9, 0.9, 0.98]);
     assert(loose.fit('reflection', 'reflections') > 0.6 && loose.fit('alyssa', 'alyzea', true) === 0.6 && loose.fit('alyssa', 'alyzea') === 0, 'sound-alikes only for artists');
     assert.strictEqual(loose.fit('bang', 'bing', true), 0, 'short names must match exactly');
     const normalize = String.prototype.normalize; // the robot's Node 6 can't decompose accents
     String.prototype.normalize = function () { return String(this); };
     try { assert.deepStrictEqual([loose.fit('motley crue', 'Mötley Crüe'), loose.fit('beyonce', 'Beyoncé')], [0.9, 0.9]); } finally { String.prototype.normalize = normalize; }
+});
+test('misheard and stylised titles: sounds-alike or partial only with a fitting artist (Foux du Fafa, PUSH UR T3MPRR, The Caretaker)', () => {
+    const loose = require('../helper/lib/loose');
+    // Real prod ASR: "play poodoo papa by flight of the conquerors" for Foux du Fafa.
+    assert.strictEqual(loose.fit('flight of the conquerors', 'Flight of the Conchords', true), 0.6);
+    assert(songs.artistSimilarity('flight of the conquerors', 'Flight of the Conchords') > 0);
+    ['flight of the navigator', 'conquerors', 'the flight'].forEach(artist => assert.strictEqual(loose.fit(artist, 'Flight of the Conchords', true), 0, artist));
+    const fafa = video('fouxdufafa1', 'Foux du Fafa', 'Flight of the Conchords - Topic');
+    ['poodoo papa', 'foo du fafa', 'fu du fa fa', 'fou de fafa', 'foo do fafa', 'food a fafa', 'foodoo fafa', 'foo du far far', 'phoo do fa fa']
+        .forEach(title => assert(songs.score(fafa, { title: title, artist: 'flight of the conquerors' }) > 0, title));
+    assert.strictEqual(songs.score(fafa, { title: 'poodoo papa' }), -1, 'no artist: strict as before');
+    assert.strictEqual(songs.score(fafa, { title: 'poodoo papa', artist: 'adele' }), -1, 'another artist');
+    assert.strictEqual(songs.score(video('papa0000001', 'Papa Don\'t Preach', 'Madonna - Topic'), { title: 'poodoo papa', artist: 'madonna' }), -1, 'a different title');
+    ['blah blah', 'business time'].forEach(title => assert.strictEqual(songs.score(fafa, { title: title, artist: 'flight of the conquerors' }), -1, title));
+    // Stylised titles (femtanyl on MusicBrainz): leet, text-speak and doubled letters read as words; digits still match.
+    const femtanyl = (id, title) => video(id, title, 'femtanyl - Topic');
+    [['push your temper', 'PUSH UR T3MPRR'], ['i might be sick', 'I MIGHT B3 SICK'], ['seek help', 'S33K H3LP'], ['welcome to my page', 'welcome 2 my page'], ['girl hell 1999', 'GIRL HELL 1999']]
+        .forEach(pair => assert(songs.score(femtanyl('femtanyl001', pair[1]), { title: pair[0], artist: 'fentanyl' }) > 0, pair[1]));
+    assert(songs.titleSimilarity('push your temper', 'PUSH UR T3MPRR') > 0, 'decoding needs no artist');
+    assert.strictEqual(songs.score(femtanyl('femtanyl002', 'GIRL HELL 1999'), { title: 'push your temper', artist: 'fentanyl' }), -1);
+    // Track codes and versions: the plain song wins unless the version is asked for; part of a title with the artist.
+    assert(loose.fit('bohemian rhapsody', 'Bohemian Rhapsody - Remastered 2011') > 0.9 && loose.fit('song 2', 'Song 2 - 2012 Remaster') > 0.9);
+    assert(loose.fit('hello', 'Hello') > loose.fit('hello', 'Hello (Live)') && loose.fit('hello', 'Hello (Live)') > 0.9);
+    assert(loose.fit('hello live', 'Hello (Live)') > 0 && loose.fit('hello live', 'Hello') === 0, 'a named version');
+    assert.deepStrictEqual(['A1 - x y', 'B2. x y', '01 x y', '1-03 x y', 'Track 4 - x y', 'Side A: x y', 'x y (Radio Edit)', 'x y [Single Version]', 'x y - Mono',
+        'x y (feat. Z)', 'x y - Demo', 'x y (Acoustic)', 'x y - Extended Mix', 'x y (Bonus Track)', 'x y - Live'].map(loose.plain), Array(15).fill('x y'));
+    assert.deepStrictEqual(['7 Rings', '22', '1999', 'Song 2', 'Stand By Me', '(I Can\'t Get No) Satisfaction'].map(loose.plain), ['7 Rings', '22', '1999', 'Song 2', 'Stand By Me', '(I Can\'t Get No) Satisfaction']);
+    const memory = video('caretaker01', 'A1 - It\'s just a burning memory', 'The Caretaker - Topic');
+    ['It\'s just a burning memory', 'burning memory'].forEach(title => assert(songs.score(memory, { title: title, artist: 'caretaker' }) > 0, title));
+    assert.strictEqual(songs.score(memory, { title: 'burning memory' }), -1, 'part of a title needs the artist');
+    assert(loose.title('burning memory', 'A1 - It\'s just a burning memory', true) < loose.title('burning memory', 'Burning Memory', true), 'whole titles rank first');
+    assert.strictEqual(loose.title('memory', 'A1 - It\'s just a burning memory', true), 0, 'one word of five is not most of it');
+    assert(loose.title('poodoo papa', 'Foux du Fafa', true) < 0.7 && loose.title('poodoo papa', 'Foux du Fafa', false) === 0);
 });
 test('artist typo search broadens once but never drops the artist constraint', () => {
     const queries = [], good = video('4THFRpw68oQ', 'AJR - BANG! (Official Video)');

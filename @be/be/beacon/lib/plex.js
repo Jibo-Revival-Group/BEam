@@ -256,13 +256,13 @@ function search (query) {
 }
 
 // Best match for "play <title> [by <artist>]": the closest name wins (exact, then without spaces/punctuation, then a near
-// or sound-alike miss; with an artist both must fit), ties go to an artist, then album, then song; no artist and no
-// fitting name is Plex's first hit.
+// or sound-alike miss; with an artist both must fit, and only then may the title just sound alike or be part of the real
+// one), ties go to an artist, then album, then song; no artist and no fitting name is Plex's first hit.
 function best (items, title, artist) {
     const artistOf = item => item.type === 'artist' ? item.title : item.type === 'album' ? item.parentTitle : item.originalTitle || item.grandparentTitle;
     let top = null, topScore = 0;
     items.forEach(item => {
-        const score = loose.fit(title, item.title) * (artist ? loose.fit(artist, artistOf(item), true) : 1);
+        const by = artist ? loose.fit(artist, artistOf(item), true) : 1, score = by && loose.title(title, item.title, !!artist) * by;
         if (score > topScore || (score && score === topScore && MUSIC.indexOf(item.type) < MUSIC.indexOf(top.type))) { top = item; topScore = score; }
     });
     return top || (artist ? null : items[0] || null);

@@ -28,7 +28,12 @@ function distance(a, b, limit) {
     }
     return previous[b.length];
 }
+// The title as written, without track code/version ("Song 2 - 2012 Remaster") or stylised text decoded ("PUSH UR T3MPRR").
 function titleSimilarity(requested, actual) {
+    return Math.max(exactTitle(requested, actual), loose.plain(actual) !== String(actual) ? exactTitle(requested, loose.plain(actual)) * 0.98 : 0,
+        exactTitle(loose.decode(requested), loose.decode(actual)));
+}
+function exactTitle(requested, actual) {
     const key = value => normalize(value).replace(/^(?:the|a|an)\s+/, '').replace(/\s+/g, '');
     const a = key(requested), b = key(actual);
     if (!a || !b) return 0;
@@ -54,10 +59,15 @@ function artistSimilarity(requested, actual) {
     if (Math.min(a.length, b.length) < 3 || Math.max(a.length, b.length) < 4) return 0;
     return distance(a, b, 1) <= 1 ? 0.9 : loose.fit(requested, actual, true) > 0 ? 0.8 : 0; // 0.8: a misheard name ("alyssa" for alyzea)
 }
+// With a fitting artist, a title that only sounds alike ("poodoo papa" = "Foux du Fafa") or is part of the real one also counts.
+function titleFit(request, found) {
+    return titleSimilarity(request.title, found.title) ||
+        (request.artist && artistSimilarity(request.artist, found.artist) ? loose.title(request.title, found.title, true) : 0);
+}
 function metadata(video, request) {
-    const parts = cleanTitle(video.title).split(/\s+[-–—|]\s+/);
+    const parts = loose.untrack(cleanTitle(video.title)).split(/\s+[-–—|]\s+/);
     const channel = String(video.channel || '').replace(/\s*-?\s*Topic$|VEVO$|\s*Official(?: Music)?$/gi, '').trim();
-    let artist = channel, title = cleanTitle(video.title);
+    let artist = channel, title = loose.untrack(cleanTitle(video.title));
     if (parts.length > 1) {
         // Providers generally use Artist - Song, but some uploaders reverse it.
         const songAt = coverage(request.title, parts[0]) > coverage(request.title, parts.slice(1).join(' ')) ? 0 : 1;
@@ -72,7 +82,7 @@ function metadata(video, request) {
 function score(video, request) {
     if (!video || !video.id || video.live || !video.duration) return -1;
     const title = video.title || '', evidence = title + ' ' + (video.channel || '');
-    const identified = metadata(video, request), titleMatch = titleSimilarity(request.title, identified.title);
+    const identified = metadata(video, request), titleMatch = titleFit(request, identified);
     if (!titleMatch) return -1;
     const artistMatch = request.artist ? artistSimilarity(request.artist, identified.artist) : 0;
     if (request.artist && !artistMatch) return -1;
@@ -107,7 +117,7 @@ function resolve(request, options) {
         // This lets the provider recover from a misspelled artist in the query.
         return api.search(round ? request.title + ' official song music audio' : query + ' music', 24).then(items => {
             check();
-            const matchTitle = item => Math.max(titleSimilarity(request.title, metadata(item, request).title),
+            const matchTitle = item => Math.max(titleFit(request, metadata(item, request)),
                 request.artist ? titleSimilarity(request.title + ' by ' + request.artist, metadata(item, { title: request.title + ' by ' + request.artist }).title) : 0);
             const candidates = items.filter(item => !seen.has(item.id) && matchTitle(item) > 0)
                 .sort((a, b) => {

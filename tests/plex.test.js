@@ -56,11 +56,23 @@ const routes = {
     'GET /library/metadata/41': () => ({ MediaContainer: { Metadata: [{ ratingKey: '41', type: 'album', title: 'dream OS', parentTitle: 'alyzea' }] } }),
     'GET /library/metadata/60/children': () => ({ MediaContainer: { Metadata: [] } }),
     'GET /library/metadata/60/allLeaves': () => ({ MediaContainer: { Metadata: [track('61', 'Other Song', 'Single', 'Alyssa', 1)] } }),
+    // Misheard and stylised titles (prod ASR): each artist's catalog, found through byArtist.
+    'GET /library/metadata/80/children': () => ({ MediaContainer: { Metadata: [] } }),
+    'GET /library/metadata/80/allLeaves': () => ({ MediaContainer: { Metadata: CATALOG.filter(t => t.grandparentTitle === 'Flight of the Conchords') } }),
+    'GET /library/metadata/90/children': () => ({ MediaContainer: { Metadata: [] } }),
+    'GET /library/metadata/90/allLeaves': () => ({ MediaContainer: { Metadata: CATALOG.filter(t => t.grandparentTitle === 'femtanyl') } }),
+    'GET /library/metadata/95/children': () => ({ MediaContainer: { Metadata: [] } }),
+    'GET /library/metadata/95/allLeaves': () => ({ MediaContainer: { Metadata: CATALOG.filter(t => t.grandparentTitle === 'The Caretaker') } }),
     'GET /library/sections/3/all': () => ({ MediaContainer: { Metadata: [track('20', 'chapter', 'Book', 'Narrator', 1)] } })
 };
 const DREAM_OS = ['home menu', 'r e f l e c t i o n s', 'interface loading', 'aero garden', 'logged in for hours', 'distant ocean', 'crystal settings',
     'connected silence', 'dream OS', 'offline forever'].map((title, i) => track(String(42 + i), title, 'dream OS', 'alyzea', i + 1));
-const ARTISTS = [{ ratingKey: '40', type: 'artist', title: 'alyzea' }, { ratingKey: '60', type: 'artist', title: 'Alyssa' }, { ratingKey: '6', type: 'artist', title: 'Test Band' },
+const CATALOG = [['81', 'Business Time', 'Flight of the Conchords'], ['82', 'Foux du Fafa (Father Funk remix)', 'Flight of the Conchords'], ['83', 'Foux du Fafa', 'Flight of the Conchords'],
+    ['84', 'The Most Beautiful Girl (In the Room)', 'Flight of the Conchords'], ['91', 'GIRL HELL 1999', 'femtanyl'], ['92', 'PUSH UR T3MPRR', 'femtanyl'], ['93', 'I MIGHT B3 SICK', 'femtanyl'],
+    ['94', 'S33K H3LP', 'femtanyl'], ['96', 'A1 - It\'s just a burning memory', 'The Caretaker'], ['97', 'A2 - We don\'t have many days', 'The Caretaker']]
+    .map((t, i) => track(t[0], t[1], 'Album', t[2], i + 1));
+const ARTISTS = [{ ratingKey: '80', type: 'artist', title: 'Flight of the Conchords' }, { ratingKey: '90', type: 'artist', title: 'femtanyl' },
+    { ratingKey: '95', type: 'artist', title: 'The Caretaker' }, { ratingKey: '40', type: 'artist', title: 'alyzea' }, { ratingKey: '60', type: 'artist', title: 'Alyssa' }, { ratingKey: '6', type: 'artist', title: 'Test Band' },
     { ratingKey: '71', type: 'artist', title: 'Mirror Band' }];
 let oneLibrary = false, noMusic = false;
 // A second server with films only.
@@ -97,7 +109,17 @@ function alyzea () {
         .then(() => id({ title: 'reflections', artist: 'mirror band' })).then(ids => assert.deepStrictEqual(ids, ['70'], 'the other artist\'s song when asked for'))
         .then(() => id({ title: 'other song', artist: 'alyssa' })).then(ids => assert.deepStrictEqual(ids, ['61'], 'an exact artist beats a sound-alike'))
         .then(() => id({ title: 'reflections', artist: 'zork' })).then(result => assert.strictEqual(result, 'song_not_found', 'a made-up artist: nothing'))
-        .then(() => id({ title: 'crystal palace', artist: 'alyzea' })).then(result => assert.strictEqual(result, 'song_not_found', 'a song they don\'t have: nothing'));
+        .then(() => id({ title: 'crystal palace', artist: 'alyzea' })).then(result => assert.strictEqual(result, 'song_not_found', 'a song they don\'t have: nothing'))
+        .then(misheard);
+}
+// Real prod mishearings: a title that only sounds alike, is stylised or is part of the real one plays when the artist
+// fits, picking the closest title in that artist's songs (the plain version over a remix); never for another artist.
+function misheard () {
+    const id = request => plex.tracks(request).then(songs => songs.map(s => s.id), error => error.message);
+    const asks = [['poodoo papa', 'flight of the conquerors', ['83']], ['foo do fafa', 'flight of the conchords', ['83']], ['push your temper', 'fentanyl', ['92']],
+        ['seek help', 'femtanyl', ['94']], ['girl hell 1999', 'fentanyl', ['91']], ['burning memory', 'caretaker', ['96']], ['it\'s just a burning memory', 'the caretaker', ['96']],
+        ['poodoo papa', 'alyzea', 'song_not_found'], ['blah blah', 'flight of the conquerors', 'song_not_found'], ['push your temper', 'zork', 'song_not_found']];
+    return asks.reduce((p, ask) => p.then(() => id({ title: ask[0], artist: ask[1] })).then(result => assert.deepStrictEqual(result, ask[2], ask.slice(0, 2).join(' by '))), Promise.resolve());
 }
 
 function run () {
@@ -115,6 +137,11 @@ function run () {
     assert.strictEqual(plex.best(mixed, 'reflections', 'alyssa').grandparentTitle, 'alyzea', 'same title, other artist: not picked');
     assert.strictEqual(plex.best(mixed, 'Reflections').grandparentTitle, 'P A T H S パス', 'no artist: the first fitting title');
     assert.strictEqual(plex.best(mixed, 'reflections', 'bob'), null);
+    const songs = [{ type: 'track', title: 'Foux du Fafa', grandparentTitle: 'Flight of the Conchords' }, { type: 'track', title: 'Papa Don\'t Preach', grandparentTitle: 'Madonna' }];
+    assert.strictEqual(plex.best(songs, 'poodoo papa', 'flight of the conquerors').title, 'Foux du Fafa');
+    assert.strictEqual(plex.best(songs, 'poodoo papa', 'madonna'), null, 'sounds-alike titles only for the spoken artist');
+    assert.strictEqual(plex.best(songs.slice(0, 1), 'poodoo papa'), songs[0], 'no artist: Plex\'s first hit, as before (no fitting name)');
+    assert.strictEqual(plex.best(songs.concat([{ type: 'track', title: 'Hello (Live)', grandparentTitle: 'Adele' }, { type: 'track', title: 'Hello', grandparentTitle: 'Adele' }]), 'hello', 'adele').title, 'Hello');
 
     const now = () => true;
     // Not linked: everything goes online exactly as before, and "play some music" stays the radio.
