@@ -40,7 +40,9 @@ const routes = {
         .concat(oneLibrary ? [] : [{ key: '3', type: 'artist', title: 'Audiobooks' }]).filter(d => !noMusic || d.type !== 'artist') } }),
     'GET /hubs/search': query => ({ MediaContainer: { Hub: [
         { type: 'track', Metadata: /blue/i.test(query) ? [track('12', 'Blue Album', 'Other', 'Someone', 1)] : /yesterday/i.test(query) ? [track('5', 'Yesterday', 'Circuit Songs', 'Robot Choir', 3), track('15', 'Yesterday', 'Covers', 'Test Band', 1)]
-            : /reflect/i.test(query) ? [track('70', 'Reflections', 'Mirrors', 'Mirror Band', 1)] : [] },
+            : /reflect/i.test(query) ? [track('70', 'Reflections', 'Mirrors', 'Mirror Band', 1)] : /^query=pop$/.test(query.split('&').pop()) ? [track('211', 'Pop', 'Pop Hits', 'Other', 1)]
+            : /plex only/i.test(query) ? [PLEX_ONLY] : [] },
+        { type: 'album', Metadata: /tomodachi/i.test(query) ? [{ ratingKey: '200', type: 'album', title: 'Tomodachi Life', parentTitle: 'Asuka Ito' }] : [] },
         { type: 'album', Metadata: /blue/i.test(query) ? [{ ratingKey: '10', type: 'album', title: 'Blue Album', parentTitle: 'Test Band' }] : [] },
         { type: 'movie', Metadata: [{ ratingKey: '99', type: 'movie', title: 'Blue Album' }] },
         { type: 'album', Metadata: /blue/i.test(query) ? [{ ratingKey: '30', type: 'album', title: 'Blue Album', parentTitle: 'Narrator', librarySectionID: 3 }] : [] }] } }),
@@ -63,8 +65,14 @@ const routes = {
     'GET /library/metadata/90/allLeaves': () => ({ MediaContainer: { Metadata: CATALOG.filter(t => t.grandparentTitle === 'femtanyl') } }),
     'GET /library/metadata/95/children': () => ({ MediaContainer: { Metadata: [] } }),
     'GET /library/metadata/95/allLeaves': () => ({ MediaContainer: { Metadata: CATALOG.filter(t => t.grandparentTitle === 'The Caretaker') } }),
+    // "from <album>": a game soundtrack whose "Pop" Plex's search doesn't rank; its tracks come out of order.
+    'GET /library/metadata/200/children': () => ({ MediaContainer: { Metadata: [track('202', 'Pop', 'Tomodachi Life', 'Asuka Ito', 2), track('201', 'Café: Pop', 'Tomodachi Life', 'Asuka Ito', 1)] } }),
+    // A song only in Plex, with its own cover and the server's timed lyrics.
+    'GET /library/metadata/300': () => ({ MediaContainer: { Metadata: [Object.assign({ Media: [{ Part: [{ Stream: [{ streamType: 2 }, { streamType: 4, key: '/library/streams/9' }] }] }] }, PLEX_ONLY)] } }),
+    'GET /library/streams/9': () => ({ MediaContainer: { Lyrics: [{ timed: true, Line: [{ startOffset: 2410, Span: [{ text: 'Your sports team' }, { text: ' is inferior' }] }, { startOffset: 5660, Span: [{ text: 'That simple fact' }] }] }] } }),
     'GET /library/sections/3/all': () => ({ MediaContainer: { Metadata: [track('20', 'chapter', 'Book', 'Narrator', 1)] } })
 };
+const PLEX_ONLY = Object.assign(track('300', 'Plex Only Song', 'Home Recordings', 'Local Band', 1), { thumb: '/library/metadata/300/thumb/9' });
 const DREAM_OS = ['home menu', 'r e f l e c t i o n s', 'interface loading', 'aero garden', 'logged in for hours', 'distant ocean', 'crystal settings',
     'connected silence', 'dream OS', 'offline forever'].map((title, i) => track(String(42 + i), title, 'dream OS', 'alyzea', i + 1));
 const CATALOG = [['81', 'Business Time', 'Flight of the Conchords'], ['82', 'Foux du Fafa (Father Funk remix)', 'Flight of the Conchords'], ['83', 'Foux du Fafa', 'Flight of the Conchords'],
@@ -110,7 +118,37 @@ function alyzea () {
         .then(() => id({ title: 'other song', artist: 'alyssa' })).then(ids => assert.deepStrictEqual(ids, ['61'], 'an exact artist beats a sound-alike'))
         .then(() => id({ title: 'reflections', artist: 'zork' })).then(result => assert.strictEqual(result, 'song_not_found', 'a made-up artist: nothing'))
         .then(() => id({ title: 'crystal palace', artist: 'alyzea' })).then(result => assert.strictEqual(result, 'song_not_found', 'a song they don\'t have: nothing'))
-        .then(misheard);
+        .then(misheard).then(parity);
+}
+// Plex does what online music does: "from <album>", MusicBrainz names with the words as said first, Plex's own metadata,
+// cover, track order and lyrics; online only when Plex doesn't have it.
+function parity () {
+    const id = request => plex.tracks(request).then(songs => songs.map(s => s.id), error => error.message);
+    assert.ok(plex.albumFit('super mario odyssey', 'Super Mario Odyssey Original Sound Track') > 0.9, 'a soundtrack tail is not needed');
+    assert.ok(plex.albumFit('inside', 'Inside (The Songs)') > 0.9, 'nor a bracketed note');
+    assert.strictEqual(plex.albumFit('mario', 'Super Mario 64 Original Soundtrack'), 0, 'part of a name is not the album');
+    return id({ title: 'pop', artist: '', album: 'tomodachi life' }).then(ids => assert.deepStrictEqual(ids, ['202'], 'the song on that album'))
+        .then(() => id({ title: 'pop', artist: '', album: 'zork' })).then(ids => assert.deepStrictEqual(ids, ['211'], 'an album that fits nothing is ignored'))
+        .then(() => id({ title: 'tomodachi life', artist: '' })).then(ids => assert.deepStrictEqual(ids, ['201', '202'], 'an album in its track order'))
+        // BEefy renamed it to MusicBrainz's names: the words as said find the Plex-only song...
+        .then(() => plex.tracks({ title: 'Some MusicBrainz Name', artist: 'Someone', heard: { title: 'plex only song', artist: 'local band' } })).then(songs => {
+            assert.deepStrictEqual([songs[0].id, songs[0].title, songs[0].artist, songs[0].album], ['300', 'Plex Only Song', 'Local Band', 'Home Recordings'], 'Plex metadata');
+            assert.ok(songs[0].art.indexOf(encodeURIComponent('/library/metadata/300/thumb/9')) > 0, 'the track\'s own cover');
+        })
+        // ...and MusicBrainz's name still finds it when the words as said don't.
+        .then(() => id({ title: 'Blue Album', artist: 'Test Band', heard: { title: 'zzz qqq', artist: 'nobody' } })).then(ids => assert.deepStrictEqual(ids, ['11', '12']))
+        .then(() => plex.lyrics('300')).then(lines => assert.deepStrictEqual(lines, [{ t: 2.41, text: 'Your sports team is inferior' }, { t: 5.66, text: 'That simple fact' }], 'Plex\'s timed lyrics'))
+        .then(() => plex.lyrics('10')).then(lines => assert.strictEqual(lines, null, 'none on the server: LRCLIB as before'))
+        .then(() => {
+            assert.deepStrictEqual(MusicSkill.launchRequest({ nlu: { entities: { query: 'KATAMARI', artist: 'femtanyl', heardQuery: 'catamari', heardArtist: 'fentanyl' } } }),
+                { title: 'KATAMARI', artist: 'femtanyl', heard: { title: 'catamari', artist: 'fentanyl' } });
+            // In both: Plex plays it with Plex's names. Missing from Plex: online, with MusicBrainz's names as today.
+            online.length = 0;
+            return new MusicSkill().find({ title: 'Blue Album', artist: 'Test Band', heard: { title: 'blue album', artist: 'test band' } }, () => true);
+        }).then(song => {
+            assert.deepStrictEqual([song.id, song.title, song.artist, song.format], ['11', 'Morning Light', 'Test Band', 'cover']);
+            return new MusicSkill().find({ title: 'KATAMARI', artist: 'femtanyl', heard: { title: 'catamari', artist: 'fentanyl' } }, () => true);
+        }).then(song => { assert.strictEqual(song.id, 'yt'); assert.deepStrictEqual(online, ['KATAMARI']); });
 }
 // Real prod mishearings: a title that only sounds alike, is stylised or is part of the real one plays when the artist
 // fits, picking the closest title in that artist's songs (the plain version over a remix); never for another artist.

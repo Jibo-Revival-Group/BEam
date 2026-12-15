@@ -11,6 +11,10 @@ function launchRequest(result) {
     // "play <title> from <album, game or show>": only narrows the online search.
     if (typeof entities.album === 'string' && entities.album.trim()) request.album = entities.album.trim().slice(0, 120);
     if (entities.airplay === true) request.airplay = true;
+    // BEefy renamed the request to MusicBrainz's names: the words as said, for a linked Plex to try first.
+    if (typeof entities.heardQuery === 'string' && entities.heardQuery.trim()) {
+        request.heard = { title: entities.heardQuery.trim().slice(0, 160), artist: typeof entities.heardArtist === 'string' ? entities.heardArtist.trim().slice(0, 120) : '' };
+    }
     // A MusicBrainz album or EP from BEefy: its tracks in order, each fetched from YouTube when it comes up.
     const tracks = Array.isArray(entities.tracks) ? entities.tracks.filter(track => track && typeof track.title === 'string' && track.title.trim())
         .slice(0, 100).map(track => ({ title: track.title.trim().slice(0, 160), artist: typeof track.artist === 'string' ? track.artist.trim().slice(0, 120) : request.artist })) : [];
@@ -348,7 +352,9 @@ class MusicSkill extends BeSkill {
         const key = song.title + '\n' + song.artist;
         if (key !== this.lyricsSong) { // first open, or AirPlay moved to the next track
             this.lyricsSong = key; this.lyricLines = null; this.lyricsMessage = 'Finding lyrics…';
-            lyrics.find(song).then(lines => {
+            // A Plex server's own timed lyrics first, then LRCLIB.
+            const own = this.client && this.client.lyrics ? this.client.lyrics(song).catch(() => null) : Promise.resolve(null);
+            own.then(lines => lines || lyrics.find(song)).then(lines => {
                 if (this.lyricsSong !== key) return;
                 this.lyricLines = lines; this.lyricsMessage = lines ? null : 'No timed lyrics for this song';
             }, () => { if (this.lyricsSong === key) this.lyricsMessage = 'Couldn’t reach the lyrics service'; });

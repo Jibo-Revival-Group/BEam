@@ -240,7 +240,7 @@ function artUrl (thumb) {
 // Plex items as the Music player's songs and BEacon's list rows.
 function song (item) {
     return { id: String(item.ratingKey), title: item.title || '', artist: item.originalTitle || item.grandparentTitle || '', album: item.parentTitle || '',
-        duration: Math.round((Number(item.duration) || 0) / 1000), art: artUrl(item.parentThumb || item.thumb || item.grandparentThumb), format: 'cover' };
+        duration: Math.round((Number(item.duration) || 0) / 1000), art: artUrl(item.thumb || item.parentThumb || item.grandparentThumb), format: 'cover' };
 }
 const MUSIC = ['artist', 'album', 'track'];
 function section () { const config = read(); return config.section ? config.section.key : ''; }
@@ -277,6 +277,53 @@ function byArtist (title, artist) {
             .then(lists => best([].concat.apply([], lists.map(pair => (pair[0].Metadata || []).concat(pair[1].Metadata || []))), title, artist));
     });
 }
+// "<title> from <album>": the song on the closest-named album (by the artist, if one was named). Plex's search often
+// misses one of several songs with the same title, so look through those albums' own tracks.
+// An album also fits without a soundtrack tail or a bracketed note ("Super Mario Odyssey Original Sound Track",
+// "Inside (The Songs)"); BEefy's MusicBrainzFactProvider.Album does the same (keep in step).
+const SOUNDTRACK = /\s*(?:[-\u2013\u2014:]\s*)?\b(?:(?:the\s+)?original\s+)?(?:(?:game|motion\s+picture|video\s+game)\s+)?(?:sound\s*track|ost|score)\b.*$/i;
+function albumFit (spoken, actual) {
+    const core = String(actual || '').replace(/\s*[(\[][^()\[\]]*[)\]]\s*$/, '').replace(SOUNDTRACK, '').trim();
+    return Math.max(loose.fit(spoken, actual, true), core && core !== actual ? 0.98 * loose.fit(spoken, core, true) : 0);
+}
+function onAlbum (title, artist, album) {
+    const fit = a => albumFit(album, a.title) * (artist ? loose.fit(artist, a.parentTitle, true) : 1);
+    return search(album).then(items => {
+        const albums = items.filter(a => a.type === 'album' && fit(a) > 0).sort((a, b) => fit(b) - fit(a)).slice(0, 2);
+        return Promise.all(albums.map(a => library('/library/metadata/' + a.ratingKey + '/children')));
+    }).then(lists => {
+        let top = null, topScore = 0;
+        lists.forEach(list => (list.Metadata || []).forEach(t => {
+            const score = t.type === 'track' ? loose.title(title, t.title, true) : 0; // the album anchors the title, as an artist does
+            if (score > topScore) { top = t; topScore = score; }
+        }));
+        return top;
+    });
+}
+// The request's song, album or artist: the words as said first (BEefy may also send MusicBrainz's name for them, which a
+// Plex-only song doesn't have), then MusicBrainz's; with "from <album>" the song on that album first. An album that fits
+// nothing is ignored.
+function named (request) {
+    const ask = (title, artist) => (request.album ? onAlbum(title, artist, request.album).catch(() => null) : Promise.resolve(null))
+        .then(hit => hit || search(artist ? title + ' ' + artist : title)
+            .then(items => best(items, title, artist) || (artist ? search(title).then(more => best(more, title, artist) || byArtist(title, artist)) : null)));
+    const heard = request.heard;
+    if (!heard || !heard.title || (heard.title === request.title && heard.artist === request.artist)) return ask(request.title, request.artist);
+    return ask(heard.title, heard.artist).catch(() => null).then(hit => hit || ask(request.title, request.artist));
+}
+// Timed lyrics the server has for a track (Plex's LyricFind agent or a sidecar .lrc), as [{ t, text }], else null.
+function lyrics (id) {
+    return library('/library/metadata/' + id).then(data => {
+        const parts = [].concat.apply([], ((data.Metadata || [])[0] || {}).Media ? data.Metadata[0].Media.map(m => m.Part || []) : []);
+        const stream = [].concat.apply([], parts.map(p => p.Stream || [])).filter(s => s.streamType === 4 && s.key)[0];
+        return stream ? library(stream.key) : null;
+    }).then(data => {
+        const found = data && (data.Lyrics || [])[0];
+        if (!found || !found.timed) return null;
+        const lines = (found.Line || []).map(line => ({ t: (Number(line.startOffset) || 0) / 1000, text: (line.Span || []).map(s => s.text || '').join('') }));
+        return lines.length ? lines : null;
+    });
+}
 function shuffle (list) {
     for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = list[i]; list[i] = list[j]; list[j] = t; }
     return list;
@@ -286,9 +333,7 @@ function tracks (request) {
     request = request || {};
     let found;
     if (request.key) found = library('/library/metadata/' + request.key).then(data => (data.Metadata || [])[0]);
-    else if (request.title) found = search(request.artist ? request.title + ' ' + request.artist : request.title)
-        .then(items => best(items, request.title, request.artist) || (request.artist ? search(request.title)
-            .then(more => best(more, request.title, request.artist) || byArtist(request.title, request.artist)) : null));
+    else if (request.title) found = named(request);
     let list;
     if (!found) {
         list = library('/library/sections/' + section() + '/all?type=10&sort=random&X-Plex-Container-Start=0&X-Plex-Container-Size=300')
@@ -300,7 +345,8 @@ function tracks (request) {
             const all = item.type === 'artist' ? '/allLeaves' : '/children';
             return library('/library/metadata/' + item.ratingKey + all).then(data => {
                 const songs = (data.Metadata || []).filter(i => i.type === 'track');
-                return item.type === 'artist' ? shuffle(songs) : songs;
+                // An album in its own track order (disc, then track).
+                return item.type === 'artist' ? shuffle(songs) : songs.sort((a, b) => (a.parentIndex || 0) - (b.parentIndex || 0) || (a.index || 0) - (b.index || 0));
             });
         });
     }
@@ -331,4 +377,4 @@ function message (error) {
 }
 
 module.exports = { status: status, linked: linked, route: route, startLink: startLink, check: check, linkToken: linkToken, candidates: candidates, findServer: findServer,
-    setServer: setServer, libraries: libraries, chooseLibrary: chooseLibrary, disconnect: disconnect, best: best, tracks: tracks, streamUrl: streamUrl, artUrl: artUrl, message: message, file: file };
+    setServer: setServer, libraries: libraries, chooseLibrary: chooseLibrary, disconnect: disconnect, best: best, tracks: tracks, lyrics: lyrics, albumFit: albumFit, streamUrl: streamUrl, artUrl: artUrl, message: message, file: file };

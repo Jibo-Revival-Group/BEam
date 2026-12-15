@@ -17,6 +17,7 @@ class PlexClient {
         if (at < 0 || at >= this.queue.length) return null;
         this.at = at; return this.queue[at];
     }
+    lyrics(song) { return plex.lyrics(song.id); }
     close() { this.closed = true; }
 }
 module.exports = PlexClient;

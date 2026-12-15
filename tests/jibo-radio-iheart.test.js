@@ -45,8 +45,24 @@ const stubs = {
     'jibo-cai-utils': { CancelTokenSession: Session, PromiseUtils: { promisify: f => () => new Promise(r => f(r)) } },
     'jibo-log': { Log: log, default: log },
     'hls.js': Object.assign(function () {}, { isSupported: () => true }),
-    icecast: {}
+    icecast: { get(options, cb) { return icyServer(options, cb); } }
 };
+// Fake stream hosts: radiojar-style 302 hop, an https-only port answering 400 over http, a dead host.
+let icyRequests = [];
+function icyServer(options, cb) {
+    const { EventEmitter } = require('events');
+    const req = new EventEmitter();
+    req.abort = () => { req.aborted = true; };
+    icyRequests.push({ href: options.href, https: !!options.agent && options.agent.protocol === 'https:' });
+    setImmediate(() => {
+        if (/dead/.test(options.hostname)) { return req.emit('error', new Error('ECONNREFUSED')); }
+        if (/loop/.test(options.hostname)) { return cb({ statusCode: 302, headers: { location: options.href } }); }
+        if (/jar\.example$/.test(options.hostname)) { return cb({ statusCode: 302, headers: { location: 'http://n06.jar.example2/s?tok=1' } }); }
+        if (/casthost/.test(options.hostname) && options.protocol === 'http:') { return cb({ statusCode: 400, headers: {} }); }
+        cb({ statusCode: 200, headers: { 'content-type': 'audio/mpeg' } });
+    });
+    return req;
+}
 const load = Module._load;
 Module._load = function (request) { return Object.prototype.hasOwnProperty.call(stubs, request) ? stubs[request] : load.apply(this, arguments); };
 const IHeartPlayer = require(radioPath).createRadio().constructor;
@@ -96,5 +112,35 @@ run('us').then(r => {
     return run('zz');
 }).then(r => {
     assert(!r.ok && /ENOTFOUND zz\.api\.iheart\.com/.test(r.error.message), 'A country with no iHeart API fails with the network error');
-    console.log('jibo-radio iHeart: regional API fallback, non-fatal login and country market');
+    const RP = Object.getPrototypeOf(IHeartPlayer);
+    icyRequests = [];
+    return RP._icyGet('http://stream.jar.example/abc').then(res => {
+        assert.strictEqual(res.headers['content-type'], 'audio/mpeg', 'Follows a 302 to the stream');
+        assert.deepStrictEqual(icyRequests.map(q => q.href), ['http://stream.jar.example/abc', 'http://n06.jar.example2/s?tok=1']);
+        icyRequests = [];
+        return RP._icyGet('https://secure.casthost.example:8609/;');
+    }).then(res => {
+        assert.strictEqual(res.statusCode, 200);
+        assert(icyRequests[0].https, 'https streams go over a TLS agent');
+        return RP._icyGet('http://secure.casthost.example:8609/;').then(() => assert.fail('400 must fail'), e => assert(/400/.test(e.message), e.message));
+    }).then(() => RP._icyGet('http://dead.example/').then(() => assert.fail('dead must fail'), e => assert(/ECONNREFUSED/.test(e.message))))
+      .then(() => { icyRequests = []; return RP._icyGet('http://loop.example/').then(() => assert.fail('loop must fail'), e => {
+          assert(/redirects/.test(e.message)); assert.strictEqual(icyRequests.length, 6, 'At most 5 redirects'); }); })
+      .then(() => RP._icyGet('ftp://x.example/').then(() => assert.fail('ftp must fail'), e => assert(/protocol/.test(e.message))));
+}).then(() => {
+    // A failed plain Shoutcast stream tries the station's secure one before PLS or giving up.
+    const p = Object.create(IHeartPlayer.prototype);
+    const tried = [];
+    p._iHeartLog = log(); p._mode = 'Shoutcast';
+    p._station = { streams: { shoutcast_stream: 'http://a.example/;', secure_shoutcast_stream: 'https://a.example/;' } };
+    p._streamShoutcast = uri => { tried.push(uri); p._shoutcastURI = uri; };
+    p._shoutcastURI = 'http://a.example/;';
+    p._handleStreamError('MEDIA_ERR_NETWORK');
+    assert.deepStrictEqual(tried, ['https://a.example/;']);
+    let failed = null;
+    Object.getPrototypeOf(IHeartPlayer.prototype)._handleStreamError = e => { failed = e; };
+    p._handleStreamError('MEDIA_ERR_NETWORK');
+    assert.strictEqual(failed, 'MEDIA_ERR_NETWORK', 'Secure stream failing too gives up');
+}).then(() => {
+    console.log('jibo-radio iHeart: regional API fallback, non-fatal login, country market, stream redirects and secure fallback');
 }).catch(e => { console.error(e); process.exit(1); });

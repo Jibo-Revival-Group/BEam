@@ -621,6 +621,16 @@ class Radio extends be_framework_1.BeSkill {
                 this._currentStations = yield this._radioPlayer.getStations(Object.assign({ genreName,
                     locality }, (preferredStation && (genreName !== 'NPR' || locality === jibo_radio_1.Locality.National) ? { preferredStation } : null)));
             }
+            // Nearby public radio can be community stations whose streams don't play: keep the default NPR station as the last try.
+            if (genreName === 'NPR' && preferredStation && !this._currentStations.some(s => s.callLetters === preferredStation)) {
+                try {
+                    this._currentStations = this._currentStations.concat((yield this._radioPlayer.getStations({ genreName,
+                        locality: jibo_radio_1.Locality.National, preferredStation, limit: 1 })).slice(0, 1));
+                }
+                catch (err) {
+                    this.log.warn('Could not look up the default NPR station', err);
+                }
+            }
             this._currentStationIndex = 0;
             return this.playNextStation();
         });
