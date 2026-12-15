@@ -2,6 +2,7 @@
 
 const provider = require('./innertube');
 const failure = require('./util').failure;
+const loose = require('./loose');
 function normalize(value) {
     return String(value || '').toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9\u00c0-\uffff]+/g, ' ').trim().replace(/\s+/g, ' ');
 }
@@ -51,7 +52,7 @@ function artistSimilarity(requested, actual) {
     if (!a || !b) return 0;
     if (a === b) return 1;
     if (Math.min(a.length, b.length) < 3 || Math.max(a.length, b.length) < 4) return 0;
-    return distance(a, b, 1) <= 1 ? 0.9 : 0;
+    return distance(a, b, 1) <= 1 ? 0.9 : loose.fit(requested, actual, true) > 0 ? 0.8 : 0; // 0.8: a misheard name ("alyssa" for alyzea)
 }
 function metadata(video, request) {
     const parts = cleanTitle(video.title).split(/\s+[-–—|]\s+/);

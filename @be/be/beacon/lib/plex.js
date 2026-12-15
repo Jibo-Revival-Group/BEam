@@ -7,6 +7,7 @@
  */
 
 const crypto = require('crypto');
+const loose = require('../../skills/music/helper/lib/loose');
 const fs = require('fs');
 const http = require('http');
 const https = require('https');
@@ -254,14 +255,27 @@ function search (query) {
     });
 }
 
-function normal (text) { return String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
-// Best match for "play <title> [by <artist>]": an exact name wins (artist, then album, then song), else Plex's first hit.
+// Best match for "play <title> [by <artist>]": the closest name wins (exact, then without spaces/punctuation, then a near
+// or sound-alike miss; with an artist both must fit), ties go to an artist, then album, then song; no artist and no
+// fitting name is Plex's first hit.
 function best (items, title, artist) {
-    const wanted = normal(title), by = normal(artist);
     const artistOf = item => item.type === 'artist' ? item.title : item.type === 'album' ? item.parentTitle : item.originalTitle || item.grandparentTitle;
-    const fits = items.filter(item => !by || normal(artistOf(item)).indexOf(by) >= 0);
-    const exact = fits.filter(item => normal(item.title) === wanted).sort((a, b) => MUSIC.indexOf(a.type) - MUSIC.indexOf(b.type));
-    return exact[0] || fits[0] || null;
+    let top = null, topScore = 0;
+    items.forEach(item => {
+        const score = loose.fit(title, item.title) * (artist ? loose.fit(artist, artistOf(item), true) : 1);
+        if (score > topScore || (score && score === topScore && MUSIC.indexOf(item.type) < MUSIC.indexOf(top.type))) { top = item; topScore = score; }
+    });
+    return top || (artist ? null : items[0] || null);
+}
+// Names Plex's own search can't find ("r e f l e c t i o n s", a misheard artist): the albums and songs of the
+// library's closest-named artists.
+function byArtist (title, artist) {
+    return library('/library/sections/' + section() + '/all?type=8').then(data => {
+        const near = (data.Metadata || []).filter(a => loose.fit(artist, a.title, true) > 0)
+            .sort((a, b) => loose.fit(artist, b.title, true) - loose.fit(artist, a.title, true)).slice(0, 3);
+        return Promise.all(near.map(a => Promise.all([library('/library/metadata/' + a.ratingKey + '/children'), library('/library/metadata/' + a.ratingKey + '/allLeaves')])))
+            .then(lists => best([].concat.apply([], lists.map(pair => (pair[0].Metadata || []).concat(pair[1].Metadata || []))), title, artist));
+    });
 }
 function shuffle (list) {
     for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const t = list[i]; list[i] = list[j]; list[j] = t; }
@@ -273,7 +287,8 @@ function tracks (request) {
     let found;
     if (request.key) found = library('/library/metadata/' + request.key).then(data => (data.Metadata || [])[0]);
     else if (request.title) found = search(request.artist ? request.title + ' ' + request.artist : request.title)
-        .then(items => best(items, request.title, request.artist) || (request.artist ? search(request.title).then(more => best(more, request.title, request.artist)) : null));
+        .then(items => best(items, request.title, request.artist) || (request.artist ? search(request.title)
+            .then(more => best(more, request.title, request.artist) || byArtist(request.title, request.artist)) : null));
     let list;
     if (!found) {
         list = library('/library/sections/' + section() + '/all?type=10&sort=random&X-Plex-Container-Start=0&X-Plex-Container-Size=300')

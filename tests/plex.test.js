@@ -39,7 +39,8 @@ const routes = {
     'GET /library/sections': () => ({ MediaContainer: { Directory: [{ key: '1', type: 'artist', title: 'Music' }, { key: '2', type: 'movie', title: 'Films' }]
         .concat(oneLibrary ? [] : [{ key: '3', type: 'artist', title: 'Audiobooks' }]).filter(d => !noMusic || d.type !== 'artist') } }),
     'GET /hubs/search': query => ({ MediaContainer: { Hub: [
-        { type: 'track', Metadata: /blue/i.test(query) ? [track('12', 'Blue Album', 'Other', 'Someone', 1)] : /yesterday/i.test(query) ? [track('5', 'Yesterday', 'Circuit Songs', 'Robot Choir', 3), track('15', 'Yesterday', 'Covers', 'Test Band', 1)] : [] },
+        { type: 'track', Metadata: /blue/i.test(query) ? [track('12', 'Blue Album', 'Other', 'Someone', 1)] : /yesterday/i.test(query) ? [track('5', 'Yesterday', 'Circuit Songs', 'Robot Choir', 3), track('15', 'Yesterday', 'Covers', 'Test Band', 1)]
+            : /reflect/i.test(query) ? [track('70', 'Reflections', 'Mirrors', 'Mirror Band', 1)] : [] },
         { type: 'album', Metadata: /blue/i.test(query) ? [{ ratingKey: '10', type: 'album', title: 'Blue Album', parentTitle: 'Test Band' }] : [] },
         { type: 'movie', Metadata: [{ ratingKey: '99', type: 'movie', title: 'Blue Album' }] },
         { type: 'album', Metadata: /blue/i.test(query) ? [{ ratingKey: '30', type: 'album', title: 'Blue Album', parentTitle: 'Narrator', librarySectionID: 3 }] : [] }] } }),
@@ -47,9 +48,20 @@ const routes = {
     'GET /library/metadata/10': () => ({ MediaContainer: { Metadata: [{ ratingKey: '10', type: 'album', title: 'Blue Album', parentTitle: 'Test Band' }] } }),
     'GET /library/metadata/6': () => ({ MediaContainer: { Metadata: [{ ratingKey: '6', type: 'artist', title: 'Test Band' }] } }),
     'GET /library/metadata/6/allLeaves': () => ({ MediaContainer: { Metadata: [track('11', 'a', 'Blue Album', 'Test Band', 1), track('12', 'b', 'Blue Album', 'Test Band', 2), track('8', 'c', 'Red', 'Test Band', 1)] } }),
-    'GET /library/sections/1/all': () => ({ MediaContainer: { Metadata: [track('3', 'x', 'A', 'B', 1), track('4', 'y', 'A', 'B', 2)] } }),
+    'GET /library/sections/1/all': query => ({ MediaContainer: { Metadata: /type=8/.test(query) ? ARTISTS : [track('3', 'x', 'A', 'B', 1), track('4', 'y', 'A', 'B', 2)] } }),
+    // Zane's alyzea album: Plex's search finds neither the spaced title nor a misheard artist.
+    'GET /library/metadata/40/children': () => ({ MediaContainer: { Metadata: [{ ratingKey: '41', type: 'album', title: 'dream OS', parentTitle: 'alyzea' }] } }),
+    'GET /library/metadata/40/allLeaves': () => ({ MediaContainer: { Metadata: DREAM_OS } }),
+    'GET /library/metadata/41/children': () => ({ MediaContainer: { Metadata: DREAM_OS } }),
+    'GET /library/metadata/41': () => ({ MediaContainer: { Metadata: [{ ratingKey: '41', type: 'album', title: 'dream OS', parentTitle: 'alyzea' }] } }),
+    'GET /library/metadata/60/children': () => ({ MediaContainer: { Metadata: [] } }),
+    'GET /library/metadata/60/allLeaves': () => ({ MediaContainer: { Metadata: [track('61', 'Other Song', 'Single', 'Alyssa', 1)] } }),
     'GET /library/sections/3/all': () => ({ MediaContainer: { Metadata: [track('20', 'chapter', 'Book', 'Narrator', 1)] } })
 };
+const DREAM_OS = ['home menu', 'r e f l e c t i o n s', 'interface loading', 'aero garden', 'logged in for hours', 'distant ocean', 'crystal settings',
+    'connected silence', 'dream OS', 'offline forever'].map((title, i) => track(String(42 + i), title, 'dream OS', 'alyzea', i + 1));
+const ARTISTS = [{ ratingKey: '40', type: 'artist', title: 'alyzea' }, { ratingKey: '60', type: 'artist', title: 'Alyssa' }, { ratingKey: '6', type: 'artist', title: 'Test Band' },
+    { ratingKey: '71', type: 'artist', title: 'Mirror Band' }];
 let oneLibrary = false, noMusic = false;
 // A second server with films only.
 const movies = http.createServer((req, res) => {
@@ -75,6 +87,19 @@ movies.listen(0, '127.0.0.1', () => server.listen(0, '127.0.0.1', () => {
         error => { console.error(error); process.exit(1); });
 }));
 
+// "Play reflections by alyzea", as the robot hears it: the spaced title and misheard names find the right song,
+// a same-named song by someone else never wins, and a made-up artist finds nothing.
+function alyzea () {
+    const id = request => plex.tracks(request).then(songs => songs.map(s => s.id), error => error.message);
+    const asks = [['reflections', 'alyzea'], ['reflections', 'alyssa'], ['reflections', 'a liza'], ['Reflections', 'Alicia'], ['r e f l e c t i o n s', 'alyzea'], ['reflection', 'elisia']];
+    return asks.reduce((p, ask) => p.then(() => id({ title: ask[0], artist: ask[1] })).then(ids => assert.deepStrictEqual(ids, ['43'], ask.join(' by '))), Promise.resolve())
+        .then(() => id({ title: 'dream os', artist: 'alyssa' })).then(ids => assert.deepStrictEqual(ids, DREAM_OS.map(t => t.ratingKey), 'the album, in order'))
+        .then(() => id({ title: 'reflections', artist: 'mirror band' })).then(ids => assert.deepStrictEqual(ids, ['70'], 'the other artist\'s song when asked for'))
+        .then(() => id({ title: 'other song', artist: 'alyssa' })).then(ids => assert.deepStrictEqual(ids, ['61'], 'an exact artist beats a sound-alike'))
+        .then(() => id({ title: 'reflections', artist: 'zork' })).then(result => assert.strictEqual(result, 'song_not_found', 'a made-up artist: nothing'))
+        .then(() => id({ title: 'crystal palace', artist: 'alyzea' })).then(result => assert.strictEqual(result, 'song_not_found', 'a song they don\'t have: nothing'));
+}
+
 function run () {
     // Server choice: owned first, this Wi-Fi's plain address first, relays and players never.
     const list = plex.candidates(routes['GET /api/v2/resources']());
@@ -86,6 +111,10 @@ function run () {
     assert.strictEqual(plex.best(items, 'something else').type, 'track', 'no exact name: Plex\'s first hit');
     assert.strictEqual(plex.best(items, 'blue album', 'test band').type, 'album');
     assert.strictEqual(plex.best(items, 'blue album', 'nobody'), null);
+    const mixed = [{ type: 'track', title: 'R e f l e c t i o n s', grandparentTitle: 'P A T H S パス' }, { type: 'track', title: 'r e f l e c t i o n s', grandparentTitle: 'alyzea' }];
+    assert.strictEqual(plex.best(mixed, 'reflections', 'alyssa').grandparentTitle, 'alyzea', 'same title, other artist: not picked');
+    assert.strictEqual(plex.best(mixed, 'Reflections').grandparentTitle, 'P A T H S パス', 'no artist: the first fitting title');
+    assert.strictEqual(plex.best(mixed, 'reflections', 'bob'), null);
 
     const now = () => true;
     // Not linked: everything goes online exactly as before, and "play some music" stays the radio.
@@ -152,7 +181,7 @@ function run () {
         return plex.tracks({ title: 'yesterday', artist: 'test band' });
     }).then(songs => {
         assert.deepStrictEqual(songs.map(s => s.id), ['15'], '"by <artist>" picks their song');
-        return plex.tracks({ key: '6' });
+        return alyzea().then(() => plex.tracks({ key: '6' }));
     }).then(songs => {
         assert.deepStrictEqual(songs.map(s => s.id).sort(), ['11', '12', '8'], 'an artist plays all their songs');
         return plex.tracks({});

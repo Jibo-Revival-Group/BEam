@@ -72,6 +72,21 @@ test('spelled artist acronyms and small errors retain artist validation', () => 
     ['AJR', 'A J R', 'A.J.R.', 'ay jay ar', 'A jar'].forEach(artist => assert(songs.score(bang, { title: 'Bang!', artist: artist }) > 0, artist));
     assert.strictEqual(songs.score(bang, { title: 'Bang!', artist: 'Taylor Swift' }), -1);
 });
+test('misheard artist names and spaced titles match (alyzea), made-up artists still do not', () => {
+    const loose = require('../helper/lib/loose');
+    const reflections = video('alyzea00001', 'r e f l e c t i o n s', 'alyzea - Topic');
+    ['alyzea', 'alyssa', 'a liza', 'Alicia', 'elisia', 'alize ya'].forEach(artist => assert(songs.score(reflections, { title: 'reflections', artist: artist }) > 0, artist));
+    ['bob', 'zork', 'alaska', 'Taylor Swift'].forEach(artist => assert.strictEqual(songs.score(reflections, { title: 'reflections', artist: artist }), -1, artist));
+    // exact > without spaces/punctuation/accents > near miss > sound-alike (artists only)
+    assert.deepStrictEqual([loose.fit('dream OS', 'dream os'), loose.fit('reflections', 'r e f l e c t i o n s'), loose.fit('Beyonce', 'Beyoncé'),
+        loose.fit('simon and garfunkel', 'Simon & Garfunkel'), loose.fit('maroon five', 'Maroon 5'), loose.fit('beatles', 'The Beatles'),
+        loose.fit('hello', 'Hello (feat. Someone)')], [1, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9]);
+    assert(loose.fit('reflection', 'reflections') > 0.6 && loose.fit('alyssa', 'alyzea', true) === 0.6 && loose.fit('alyssa', 'alyzea') === 0, 'sound-alikes only for artists');
+    assert.strictEqual(loose.fit('bang', 'bing', true), 0, 'short names must match exactly');
+    const normalize = String.prototype.normalize; // the robot's Node 6 can't decompose accents
+    String.prototype.normalize = function () { return String(this); };
+    try { assert.deepStrictEqual([loose.fit('motley crue', 'Mötley Crüe'), loose.fit('beyonce', 'Beyoncé')], [0.9, 0.9]); } finally { String.prototype.normalize = normalize; }
+});
 test('artist typo search broadens once but never drops the artist constraint', () => {
     const queries = [], good = video('4THFRpw68oQ', 'AJR - BANG! (Official Video)');
     return songs.resolve({ title: 'Bang!', artist: 'A jar' }, { provider: {
