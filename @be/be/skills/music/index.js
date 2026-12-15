@@ -8,6 +8,8 @@ function launchRequest(result) {
     const entities = result && result.nlu && result.nlu.entities || {};
     const request = { title: typeof entities.query === 'string' ? entities.query.trim().slice(0, 160) : '',
         artist: typeof entities.artist === 'string' ? entities.artist.trim().slice(0, 120) : '' };
+    // "play <title> from <album, game or show>": only narrows the online search.
+    if (typeof entities.album === 'string' && entities.album.trim()) request.album = entities.album.trim().slice(0, 120);
     if (entities.airplay === true) request.airplay = true;
     // A MusicBrainz album or EP from BEefy: its tracks in order, each fetched from YouTube when it comes up.
     const tracks = Array.isArray(entities.tracks) ? entities.tracks.filter(track => track && typeof track.title === 'string' && track.title.trim())
@@ -65,6 +67,7 @@ function timerRequest(result) {
     return { length: length, said: said.length > 1 ? said.slice(0, -1).join(' ') + ' and ' + said[said.length - 1] : said[0] };
 }
 const DUCK = 0.2;
+const FAIL_EXIT_MS = 3000, ENDED_EXIT_MS = 10000;
 class MusicSkill extends BeSkill {
     constructor() {
         super(...arguments); this.generation = 0; this.view = null; this.events = []; this.session = null; this.closing = null;
@@ -272,6 +275,7 @@ class MusicSkill extends BeSkill {
                 this.state.message = { starting: 'Starting music…', buffering: 'Buffering…', paused: 'Paused', ended: 'Song finished' }[event.state] || '';
                 if (event.state !== 'playing') this.detector.reset();
                 if (this.dancer) { if (event.state === 'playing') { this.tap(session); this.dancer.start(this.state.song && this.state.song.id); } else this.dancer.stop(); }
+                if (event.state === 'ended') this.exitLater('ended', ENDED_EXIT_MS); // the last song ended: no dead player screen
                 this.render();
             });
             this.render();
@@ -400,8 +404,15 @@ class MusicSkill extends BeSkill {
         this.render();
         if (code === 'song_not_found' || code === 'plex_not_linked') {
             const said = code === 'song_not_found' ? "I couldn't find that song." : 'Connect Plex in BEacon first.';
-            try { this.speaking = true; Promise.resolve(jibo.tts.speak(said)).catch(() => {}).then(() => { this.speaking = false; }); } catch (_) { this.speaking = false; }
+            // Nothing left to do on this screen: go back a few seconds after saying so, unless a new request came in.
+            const done = () => { this.speaking = false; this.exitLater('error', FAIL_EXIT_MS); };
+            try { this.speaking = true; Promise.resolve(jibo.tts.speak(said)).catch(() => {}).then(done); } catch (_) { done(); }
         }
+    }
+    // Leave in ms unless a new request came in, or the player left that phase (resume, replay, next).
+    exitLater(phase, ms) {
+        const generation = this.generation; clearTimeout(this.exitTimer);
+        this.exitTimer = setTimeout(() => { if (generation === this.generation && this.state.phase === phase && !this.leaving) this.leave(); }, ms);
     }
     leave() { if (this.leaving) return; this.leaving = true; this.exit({ noElementsOfSurprise: true }); }
     close(done) {
@@ -412,7 +423,7 @@ class MusicSkill extends BeSkill {
             return;
         }
         const closing = this.closing = { finished: false, error: null, callbacks: [done] };
-        ++this.generation; this.leaving = true; clearInterval(this.timer); this.timer = null; clearInterval(this.ramp); clearTimeout(this.turnTimer); this.answering = false; if (this.lyricsTimer && this.ui) this.ui.lyrics(null); clearInterval(this.lyricsTimer); this.lyricsTimer = null;
+        ++this.generation; this.leaving = true; clearInterval(this.timer); this.timer = null; clearInterval(this.ramp); clearTimeout(this.turnTimer); clearTimeout(this.exitTimer); this.answering = false; if (this.lyricsTimer && this.ui) this.ui.lyrics(null); clearInterval(this.lyricsTimer); this.lyricsTimer = null;
         this.events.forEach(off => { try { off(); } catch (_) {} }); this.events = [];
         if (this.client) this.client.close(); this.client = null;
         if (this.speaking) { try { Promise.resolve(jibo.tts.stop()).catch(() => {}); } catch (_) {} this.speaking = false; }

@@ -32,7 +32,8 @@ class Client {
         });
     }
     resolve(request) {
-        if (!request.tracks) return this.get('/api/resolve?title=' + encodeURIComponent(request.title) + '&artist=' + encodeURIComponent(request.artist || ''));
+        if (!request.tracks) return this.get('/api/resolve?title=' + encodeURIComponent(request.title) + '&artist=' + encodeURIComponent(request.artist || '') +
+            (request.album ? '&album=' + encodeURIComponent(request.album) : ''));
         this.queue = request.tracks; this.at = -1;
         return this.step(1);
     }

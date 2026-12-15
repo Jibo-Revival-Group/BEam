@@ -30,6 +30,12 @@ test('reject non-music, refine once, exclude rejected IDs', () => {
         video: id => { checked.push(id); return Promise.resolve(id === bad.id ? bad : good); }
     } }).then(result => { assert.strictEqual(result.id, good.id); assert.strictEqual(searches, 2); assert.deepStrictEqual(checked, [good.id]); });
 });
+test('"from <album or game>" narrows the search, not the title match', () => {
+    const queries = [], good = video('tomodachi01', 'Nighttime on the Island - Tomodachi Life OST', 'Nintendo Music');
+    return songs.resolve({ title: 'Nighttime on the Island', album: 'Tomodachi Life' }, { provider: {
+        search: query => { queries.push(query); return Promise.resolve([good]); }, video: () => Promise.resolve(good)
+    } }).then(result => { assert.strictEqual(result.id, good.id); assert.strictEqual(queries[0], 'Nighttime on the Island Tomodachi Life music'); });
+});
 test('official metadata recovers missing streaming category from watch page and caches it', () => {
     const realUtil = require('../helper/lib/util'); let pages = 0;
     const formats = [

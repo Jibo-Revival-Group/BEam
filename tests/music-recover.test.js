@@ -12,7 +12,7 @@ const MusicSkill = require('../@be/be/skills/music');
 
 function playing(position) {
     const skill = new MusicSkill();
-    skill.view = {}; skill.ui = { render() {} };
+    skill.view = {}; skill.ui = { render() {} }; skill.exit = () => {}; // song_not_found leaves after 3 s
     skill.state = { phase: 'playing', position: position, song: { id: 'x', duration: 200 } };
     skill.starts = []; skill.startAt = seconds => skill.starts.push(seconds);
     return skill;

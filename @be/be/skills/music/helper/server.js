@@ -35,14 +35,14 @@ function handle(request, response) {
     if (!authorized(request, query)) { send(response, 401, { error: 'unauthorized' }); return Promise.resolve(); }
     if (!/^(GET|HEAD)$/.test(request.method)) { send(response, 405, { error: 'method_not_allowed' }); return Promise.resolve(); }
     if (pathname === '/api/resolve') {
-        const title = util.cleanText(query.title, 160), artist = util.cleanText(query.artist || '', 120);
+        const title = util.cleanText(query.title, 160), artist = util.cleanText(query.artist || '', 120), album = util.cleanText(query.album || '', 120);
         if (!title) { send(response, 400, { error: 'query_required' }); return Promise.resolve(); }
         if (busy) { send(response, 429, { error: 'provider_busy' }); return Promise.resolve(); }
         busy = true;
         let alive = true;
         response.once('close', () => { alive = false; });
         const timer = setTimeout(() => { alive = false; send(response, 504, { error: 'timeout' }); }, 55000);
-        return songs.resolve({ title: title, artist: artist }, { alive: () => alive }).then(song => {
+        return songs.resolve({ title: title, artist: artist, album: album }, { alive: () => alive }).then(song => {
             if (!alive) return;
             selected.set(song.id, song);
             if (selected.size > 8) selected.delete(selected.keys().next().value);

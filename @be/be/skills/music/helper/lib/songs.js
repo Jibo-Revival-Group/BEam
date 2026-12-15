@@ -109,7 +109,7 @@ function resolve(request, options) {
     const api = options.provider || provider, seen = new Set();
     const alive = options.alive || (() => true);
     const check = () => { if (!alive()) throw failure('cancelled'); };
-    const query = [request.title, request.artist].filter(Boolean).join(' ');
+    const query = [request.title, request.artist, request.album].filter(Boolean).join(' ');
     let providerError = null;
     function search(round) {
         check();
