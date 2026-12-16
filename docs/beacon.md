@@ -310,6 +310,8 @@ rather than failing.
 | PUT | `/api/people/calendar` | `{id, icalUrl, isEnabled}` — save that person's personal-report iCal feed |
 | DELETE | `/api/people/calendar?id=` | Clear that person's calendar feed |
 | POST | `/api/people/calendar/test` | `{id, icalUrl?}` — probe the feed; a blank URL tests the saved one |
+| GET | `/api/speaker` | Home Assistant media player state `{state: idle\|buffering\|playing\|paused, title, artist, duration, position, volume 0-1, muted, announcing}`; HA's pairing secret as `Authorization: Bearer` |
+| POST | `/api/speaker` | `{action: play, url, announce?, title?, artist?}` (absolute http(s) URL; `announce` pauses/ducks what plays, then resumes), `{action: pause\|resume\|stop}`, `{action: volume, volume: 0-1}`, `{action: mute, muted}`; same secret. Played by `skills/music/speaker.js`, shown in the Music player like AirPlay |
 
 ## Layout
 

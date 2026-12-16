@@ -67,7 +67,8 @@ server.listen(0, '0.0.0.0', function () {
         .then(function (res) { assert.strictEqual(res.statusCode, 200, "Jibo's own skills (loopback) stay open"); return send('GET', '/api/setup'); })
         .then(function (res) { assert.strictEqual(res.statusCode, 200, "Home Assistant's setup check stays open"); return send('GET', '/api/telemetry'); })
         .then(function (res) { assert.strictEqual(res.statusCode, 401, 'Home Assistant routes need its pairing secret'); return send('GET', '/api/telemetry', undefined, undefined, undefined, { Authorization: 'Bearer ha-pairing-secret-123' }); })
-        .then(function (res) { assert.notStrictEqual(res.statusCode, 401, "Home Assistant's pairing secret works with a BEacon password on"); return send('GET', '/api/menu', undefined, undefined, undefined, { Authorization: 'Bearer ha-pairing-secret-123' }); })
+        .then(function (res) { assert.notStrictEqual(res.statusCode, 401, "Home Assistant's pairing secret works with a BEacon password on"); return send('GET', '/api/speaker', undefined, undefined, undefined, { Authorization: 'Bearer ha-pairing-secret-123' }); })
+        .then(function (res) { assert.strictEqual(res.statusCode, 200, "and opens its media player"); return send('GET', '/api/menu', undefined, undefined, undefined, { Authorization: 'Bearer ha-pairing-secret-123' }); })
         .then(function (res) { assert.strictEqual(res.statusCode, 401, 'but only for its own routes'); return send('POST', '/api/login', { password: 'nope' }); })
         .then(function (res) { assert.strictEqual(res.statusCode, 401, 'wrong password'); return send('POST', '/api/login', { password: 'hunter22', remember: false }); })
         .then(function (res) {

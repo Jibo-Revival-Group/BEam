@@ -44,6 +44,7 @@ const battery = require('./lib/battery-http');
 const phoneBattery = require('./lib/phone-battery');
 const telemetry = require('./lib/telemetry-http');
 const sleep = require('./lib/sleep-http');
+const speaker = require('./lib/speaker-http');
 const agentSettings = require('./lib/agent-settings');
 const agentProvider = require('./lib/agent-provider');
 const agentMemory = require('./lib/agent-memory');
@@ -180,6 +181,9 @@ const routes = {
     })),
     'GET /api/telemetry': guard(telemetry.status),
     'GET /api/activity': guard(telemetry.activity),
+    // Home Assistant's media player (Jibo as a speaker).
+    'GET /api/speaker': guard(speaker.status),
+    'POST /api/speaker': guard(speaker.command),
     'GET /api/camera-stream/status': guard(cameraStream.status),
     'POST /api/camera-stream/control': guard(cameraStream.command),
     'GET /api/camera-stream/image': guard(cameraStream.image),
@@ -608,7 +612,7 @@ const OPEN = ['GET /api/status', 'GET /api/password', 'POST /api/login', 'GET /a
     'POST /api/jibosync/join', 'POST /api/jibosync/leave'];
 function loopback (req) { return /^(127\.|::1$|::ffff:127\.)/.test((req.socket && req.socket.remoteAddress) || ''); }
 // Home Assistant's own routes accept its pairing secret instead of the BEacon password.
-const HOME_ASSISTANT = /^(GET|POST) \/api\/(camera-stream\/|telemetry$|activity$|sleep$)/;
+const HOME_ASSISTANT = /^(GET|POST) \/api\/(camera-stream\/|telemetry$|activity$|sleep$|speaker$)/;
 function homeAssistant (req, key) {
     if (!HOME_ASSISTANT.test(key)) { return false; }
     try { cameraStream.authenticate(req); return true; } catch (err) { return false; }

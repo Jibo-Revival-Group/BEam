@@ -11,6 +11,7 @@ function launchRequest(result) {
     // "play <title> from <album, game or show>": only narrows the online search.
     if (typeof entities.album === 'string' && entities.album.trim()) request.album = entities.album.trim().slice(0, 120);
     if (entities.airplay === true) request.airplay = true;
+    if (entities.speaker === true) request.speaker = true; // Home Assistant playing through Jibo (speaker.js)
     // BEefy renamed the request to MusicBrainz's names: the words as said, for a linked Plex to try first.
     if (typeof entities.heardQuery === 'string' && entities.heardQuery.trim()) {
         request.heard = { title: entities.heardQuery.trim().slice(0, 160), artist: typeof entities.heardArtist === 'string' ? entities.heardArtist.trim().slice(0, 120) : '' };
@@ -86,26 +87,28 @@ class MusicSkill extends BeSkill {
         this.state = { phase: 'loading', position: 0, song: null, format: 'video', message: request.title ? 'Finding ' + request.title + '…' : request.plex ? 'Getting your music…' : 'Ask me to play a song by name.' };
         // A queue (Plex, or a MusicBrainz release): Previous/Next change songs; a single online song skips 15 seconds.
         const queue = () => !!(this.client && this.client.queue);
-        const actions = this.actions = request.airplay ? this.airplayActions() : { toggle: () => this.toggle(),
+        // AirPlay or Home Assistant: a sender outside the skill plays; the player shows it and passes the buttons on.
+        const remote = this.remote = request.airplay ? require('./airplay') : request.speaker ? require('./speaker') : null;
+        const actions = this.actions = remote ? this.airplayActions() : { toggle: () => this.toggle(),
             back: () => { if (queue()) this.skip(-1); else this.seek(-15); }, forward: () => { if (queue()) this.skip(1); else this.seek(15); } };
         actions.quieter = () => this.volume(-1); actions.louder = () => this.volume(1); actions.setVolume = fraction => this.setVolume(fraction);
         actions.lyrics = () => this.toggleLyrics();
         const views = jibo.face.views;
         this.ui = new UI(actions);
         const view = this.view = lifecycle.prepareView(views.createView('View', this.ui.config(views)));
-        view.addAction(views.ActionData.CALLBACK, { callback: () => { if (request.airplay) require('./airplay').stop(); this.leave(); } }, true, false, views.GESTURE.SWIPE_DOWN);
+        view.addAction(views.ActionData.CALLBACK, { callback: () => { if (remote) remote.stop(); this.leave(); } }, true, false, views.GESTURE.SWIPE_DOWN);
         const current = () => this.current(generation);
         const ready = () => {
             if (!current()) return;
             // AirPlay closes on "Hey Jibo" as before; Jibo's own music turns down and keeps playing while he listens.
-            if (request.airplay) ['hjHeard', 'localTurnStarted', 'globalTurnStarted', 'skillSwitch'].forEach(name => this.watch(jibo.jetstream, name));
+            if (remote) ['hjHeard', 'localTurnStarted', 'globalTurnStarted', 'skillSwitch'].forEach(name => this.watch(jibo.jetstream, name));
             else { this.watch(jibo.jetstream, 'localTurnStarted'); this.followTurns(); }
             try { const redraw = () => this.render(); jibo.volume.on('change', redraw); this.events.push(() => jibo.volume.removeListener('change', redraw)); } catch (_) {}
             // AirPlay keeps playing on the phone, so touching Jibo doesn't close its player.
-            if (!request.airplay) ['touchOn', 'hatchOpen'].forEach(name => this.watch(jibo.system, name));
+            if (!remote) ['touchOn', 'hatchOpen'].forEach(name => this.watch(jibo.system, name));
             this.timer = setInterval(() => this.tick(), 1000);
-            this.dancer = new Dancer(jibo, () => this.state.airplay ? require('./airplay').tempo() : this.tempo || null);
-            if (request.airplay) { this.followAirplay(); return; }
+            this.dancer = new Dancer(jibo, () => this.state.airplay ? remote.tempo() : this.tempo || null);
+            if (remote) { this.followAirplay(!!request.speaker); return; }
             if (!request.title && !request.plex) return;
             this.find(request, current).then(song => { if (current() && song) return this.play(song); })
                 .catch(error => { if (current()) this.fail(error.message); });
@@ -287,17 +290,17 @@ class MusicSkill extends BeSkill {
     }
     // AirPlay: the phone plays; the same player shows its track and the buttons control the phone.
     airplayActions() {
-        const remote = command => () => { require('./airplay').control(command).catch(() => {}); };
+        const remote = command => () => { this.remote.control(command).catch(() => {}); };
         return { toggle: remote('playpause'), back: remote('previtem'), forward: remote('nextitem') };
     }
-    followAirplay() {
-        const airplay = require('./airplay'), update = () => {
+    followAirplay(speaker) {
+        const airplay = this.remote, update = () => {
             const now = airplay.state;
             if (!now.active) { this.leave(); return; }
-            this.state.airplay = true; this.state.format = 'cover'; this.state.phase = now.playing ? 'playing' : 'paused';
+            this.state.airplay = true; this.state.speaker = speaker; this.state.format = 'cover'; this.state.phase = now.playing ? 'playing' : 'paused';
             if (this.dancer) { if (now.playing) this.dancer.start(now.title + '\n' + now.artist); else this.dancer.stop(); }
             this.state.device = now.device; // "Now playing from Zane's iPhone"
-            this.state.message = now.playing ? 'AirPlay' : 'Paused';
+            this.state.message = now.playing ? (this.state.speaker ? 'Home Assistant' : 'AirPlay') : 'Paused';
             this.state.song = { title: now.title, artist: now.artist || now.album, duration: now.duration };
             this.state.position = airplay.position();
             if (this.artVersion !== now.artVersion) {
@@ -336,7 +339,7 @@ class MusicSkill extends BeSkill {
     }
     // Where the audio is now, to the fraction of a second (lyrics need better than the 1 s tick).
     livePosition() {
-        if (this.state.airplay) return require('./airplay').position(true);
+        if (this.state.airplay) return this.remote.position(true);
         return this.session ? this.offset + this.session.position() : this.state.position;
     }
     toggleLyrics() {
@@ -362,7 +365,7 @@ class MusicSkill extends BeSkill {
         this.ui.lyrics(this.lyricLines ? { lines: this.lyricLines, at: lyrics.current(this.lyricLines, this.livePosition()) } : { message: this.lyricsMessage });
     }
     tick() {
-        if (this.state.airplay) { this.state.position = require('./airplay').position(); this.render(); return; }
+        if (this.state.airplay) { this.state.position = this.remote.position(); this.render(); return; }
         if (!this.session || !this.state.song) return;
         this.state.position = Math.min(this.state.song.duration, this.offset + this.session.position());
         const media = this.session.media;

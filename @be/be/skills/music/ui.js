@@ -232,10 +232,12 @@ class UI {
         this.fit(this.title, song && song.title || state.message || 'Music', width);
         this.fit(this.artist, busy && song && state.message || song && song.artist || '', width);
         if (this.device.visible) {
-            this.drawAirplay(this.deviceIcon);
+            // The AirPlay icon only for AirPlay; Home Assistant gets the line alone.
+            if (state.speaker) this.deviceIcon.clear(); else this.drawAirplay(this.deviceIcon);
+            const indent = state.speaker ? 0 : 22;
             this.fit(this.deviceText, 'Now playing from ' + (state.device || 'AirPlay'), width - 50);
-            this.deviceText.x = 22;
-            this.device.x = place.x - (this.deviceText.width + 22) / 2 + 2; this.device.y = place.device;
+            this.deviceText.x = indent;
+            this.device.x = place.x - (this.deviceText.width + indent) / 2 + 2; this.device.y = place.device;
             this.deviceIcon.y = -4;
         }
 
