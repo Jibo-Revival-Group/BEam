@@ -29,6 +29,7 @@ const location = require('./lib/location');
 const units = require('./lib/units');
 const speechLanguage = require('./lib/speech-language');
 const wakeTime = require('./lib/wake-time');
+const skillOffers = require('./lib/skill-offers');
 const bluetoothChime = require('./lib/bluetooth-chime');
 const people = require('./lib/people');
 const calendars = require('./lib/calendars');
@@ -408,6 +409,8 @@ const routes = {
     'PUT /api/bluetooth/chime': guard((req, res) => u.readBody(req, bluetoothChime.MAX_WAV + 1).then((buf) => { u.sendJson(res, 200, bluetoothChime.upload(buf)); })),
     'GET /api/wake-time': guard((req, res) => { u.sendJson(res, 200, wakeTime.get()); }),
     'POST /api/wake-time': guard((req, res) => u.readJson(req).then((body) => { u.sendJson(res, 200, wakeTime.set(body && body.time)); })),
+    'GET /api/skill-offers': guard((req, res) => { u.sendJson(res, 200, { enabled: skillOffers.enabled() }); }),
+    'POST /api/skill-offers': guard((req, res) => u.readJson(req).then((body) => { u.sendJson(res, 200, skillOffers.setEnabled(body && body.enabled)); })),
 
     'GET /api/ota': guard((req, res) => {
         u.sendJson(res, 200, ota.state());

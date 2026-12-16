@@ -46,6 +46,7 @@
       "@be/surprises-date",
       "@be/surprises-ota",
       "@be/surprises-report",
+      "@be/surprises-custom",
       "@be/greetings",
       "@be/who-am-i",
       "@be/tutorial",

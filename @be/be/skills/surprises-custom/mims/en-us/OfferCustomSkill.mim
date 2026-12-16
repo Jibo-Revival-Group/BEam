@@ -1,0 +1,49 @@
+{
+	"mim_type": "question",
+	"rule_name": "shared/yes_no",
+	"timeout": 4,
+	"barge_in": true,
+	"es_auto_tagging": true,
+	"notes": "A custom skill's manifest proactive line (beacon/lib/skill-offers.js); prompt and title are replaced per offer.",
+	"prompts": [
+		{
+			"prompt_category": "Entry-Core",
+			"prompt_sub_category": "Q",
+			"index": 1,
+			"prompt": "Want to open it?",
+			"media": "TTS",
+			"prompt_id": "OfferCustomSkill_QN_01",
+			"weight": 1
+		}
+	],
+	"gui": {
+		"type": "Menu",
+		"data": {
+			"title": "Want to open it?",
+			"buttons": [
+				{
+					"label": "No",
+					"color": "cancel",
+					"icon": "jibo://resources/actionIcons/cancel.png",
+					"utterance": "No",
+					"notes": ""
+				},
+				{
+					"label": "Yes",
+					"color": "confirm",
+					"icon": "jibo://resources/actionIcons/ok.png",
+					"utterance": "yes",
+					"notes": ""
+				}
+			]
+		},
+		"pause": true
+	},
+	"no_matches_for_gui": 1,
+	"no_inputs_for_gui": 1,
+	"parse_all_asr": false,
+	"thanks_handling": "ignore",
+	"ignore_no_match": false,
+	"parse_launch": false,
+	"parse_yes_no": true
+}

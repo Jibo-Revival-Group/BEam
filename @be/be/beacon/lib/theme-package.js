@@ -183,6 +183,11 @@ function manifest(buf) {
         }
         // Settings the owner changes in BEacon's Settings popup (lib/skill-settings.js).
         if (m.settings !== undefined) { out.settings = require('./skill-settings').schema(m.settings); }
+        // Offers Jibo may ask after greeting someone (lib/skill-offers.js); the owner gets an on/off in Settings.
+        if (m.proactive !== undefined) {
+            const offers = require('./skill-offers');
+            out.proactive = offers.schema(m.proactive); out.settings = offers.withSwitch(out.settings);
+        }
         const colors = m.buttonColor === undefined ? ['#58BCEB', '#246487'] : typeof m.buttonColor === 'string' ? m.buttonColor.trim().split(/\s+/) : m.buttonColor;
         if (!Array.isArray(colors) || colors.length < 1 || colors.length > 2 || colors.some(c => typeof c !== 'string' || !/^#[0-9a-f]{6}$/i.test(c))) { throw fail('buttonColor needs one or two #RRGGBB colors'); }
         out.buttonColor = colors.length === 1 ? [colors[0], colors[0]] : colors;

@@ -26,7 +26,8 @@ const EOS_BOOTSTRAP = [
     '@be/word-of-the-day',
     '@be/surprises-date',
     '@be/surprises-ota',
-    '@be/surprises-report'
+    '@be/surprises-report',
+    '@be/surprises-custom'
 ];
 
 /** Prefer early warmup — usual next hop from idle. */

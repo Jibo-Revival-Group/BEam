@@ -339,7 +339,7 @@
     }
 
     function loadEtc () {
-        return Promise.all([loadCameraStreamSetting(), loadAutoUpdate(), loadJiboSync(), loadLanguage(), loadWakeTime(), loadAdvancedSecurity(), loadTailscale(), loadBeaconPassword(), loadBluetoothChime(), loadPlex(), window.BEaconAgent ? window.BEaconAgent.load() : Promise.resolve()]);
+        return Promise.all([loadCameraStreamSetting(), loadAutoUpdate(), loadJiboSync(), loadLanguage(), loadWakeTime(), loadSkillOffers(), loadAdvancedSecurity(), loadTailscale(), loadBeaconPassword(), loadBluetoothChime(), loadPlex(), window.BEaconAgent ? window.BEaconAgent.load() : Promise.resolve()]);
     }
 
     // Jibo's speech language: saved as soon as it is chosen; on failure the switch goes back.
@@ -353,6 +353,12 @@
         return api('GET', '/api/language').then(function (data) { languageSaved = data.language; languageSwitch.set(languageSaved); });
     }
 
+    // Skill suggestions (custom skills' proactive offers): saved as soon as it is chosen.
+    var offersSwitch = window.BEaconAppearance.createSwitch($('#skill-offers-choices'), function (value) {
+        api('POST', '/api/skill-offers', { enabled: value === 'on' }).then(function (data) { offersSwitch.set(data.enabled ? 'on' : 'off'); toast('Skill suggestions saved.', 'ok'); })
+            .catch(function (err) { loadSkillOffers(); reportError(err); });
+    });
+    function loadSkillOffers () { return api('GET', '/api/skill-offers').then(function (data) { offersSwitch.set(data.enabled ? 'on' : 'off'); }); }
     // Bluetooth connect sound: saved as soon as it is chosen; Custom needs an uploaded sound first.
     var chimeSaved = 'jibo';
     function renderChime (data) {

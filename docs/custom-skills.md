@@ -170,6 +170,67 @@ The skill reads its values from its own Knowledge folder, which needs no permiss
 `null`. Settings never set are missing from the file, so use your manifest's defaults. Read it when the skill opens,
 so changes apply the next time it starts. Settings stay when the skill is updated or removed.
 
+## Proactive offers
+
+A skill can ask Jibo to suggest it. Right after Jibo greets someone he sees, he may say one of the skill's
+lines as a yes/no question; "yes" (or the Yes button) opens the skill, "no" or silence does nothing. List the
+lines in `manifest.json`:
+
+```json
+{
+  "name": "Daily Wordle",
+  "version": "1.0.0",
+  "supported": "3.2.0",
+  "type": "skill",
+  "proactive": [
+    { "say": "Hey! Want to play your daily Wordle?", "hours": [8, 21], "entities": { "mode": "daily" } },
+    { "say": "Zane, ready to beat yesterday's Wordle?", "person": "Zane" }
+  ]
+}
+```
+
+- `say` (required): up to 100 characters of plain words and `. , ! ? ' -`. Jibo says it as written and shows it
+  above Yes/No buttons. Markup, `$`, `{`, `<`, `&` and quotes are rejected at install.
+- `hours` (optional): `[from, to]` in whole hours of Jibo's local time, `to` not included. `[21, 2]` wraps past
+  midnight.
+- `person` (optional): only for that loop member (the first name Jibo says for them).
+- `entities` (optional): up to 10 short text values handed to the skill.
+- 1 to 3 lines per skill.
+
+On yes the skill's `open(result)` gets `result.nlu.intent === 'proactive'` and `result.nlu.entities` = the
+line's `entities` (`{}` without them):
+
+```js
+open(result) {
+    const daily = result && result.nlu && result.nlu.intent === 'proactive' && result.nlu.entities.mode === 'daily';
+    this.startGame(daily ? todaysPuzzle() : null);
+}
+```
+
+To stop asking, for example once today's puzzle is solved, the skill writes
+`/opt/jibo/Knowledge/<skill>/proactive.json` (its own folder, no permission needed):
+
+```js
+const fs = require('fs'), dir = '/opt/jibo/Knowledge/daily-wordle';
+const midnight = new Date(); midnight.setHours(24, 0, 0, 0);
+try { fs.mkdirSync(dir); } catch (e) { /* already there */ }
+fs.writeFileSync(dir + '/proactive.json', JSON.stringify({ quietUntil: midnight.getTime() }));
+```
+
+When Jibo asks, so skills can't nag:
+
+- Only right after he greets someone he sees, and only when no built-in offer (word of the day, personal report,
+  date facts, update notes) wants that moment: skill offers rank below all of them.
+- Never during Do Not Disturb, while people are talking nearby, or while AirPlay or Home Assistant audio plays.
+- At most one skill offer per person every 4 hours (across all skills), and each line at most once a day per person.
+  When several skills qualify, the one asked longest ago goes first.
+- Only installed, compatible skills. The owner can turn one skill's offers off in its **Settings** popup (BEam adds
+  "Jibo may suggest this skill" to every skill with `proactive`), or all of them under **Etc › Skill suggestions**.
+
+Store reviewers check the wording (it names the skill or its game, doesn't pretend to be Jibo's own feature or
+another skill, no ads, links or pressure, fine for kids), that `hours` and `person` make sense, and that `open`
+works both for `intent === 'proactive'` and a normal launch.
+
 ## Background scripts
 
 A skill can keep a small script running while it is closed, for example to wait
@@ -260,6 +321,7 @@ reusing stale menu buttons.
 - `PUT /api/skills/upload?name=…` accepts raw ZIP bytes.
 - `PUT /api/store/upload?name=…` accepts raw ZIP bytes and installs a skill or theme according to `manifest.json` `type`; the response adds `type`.
 - `DELETE /api/skills?id=…` removes a custom skill.
+- `GET/POST /api/skill-offers` reads/sets `{ "enabled": true|false }`, the global switch for proactive offers.
 - `GET /api/skills/asset?id=…&name=icon.png` serves icons/banners.
 - `GET /api/menu` returns layout, available buttons and stock icons.
 - `POST /api/menu` accepts `{ "tree": […] }` and returns the saved layout.
