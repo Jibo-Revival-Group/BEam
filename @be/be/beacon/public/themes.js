@@ -89,7 +89,8 @@
                 /\/api\/(?:themes|skills|voices)\/progress/.test(path) ? Math.min(options.requestTimeout || 5000, 5000) : null);
         }
         function storeErrors(data) {
-            var errors = (data.sources || []).concat(data.entries || []).filter(function (item) { return item.error; });
+            // Only a storefront that can't be read is an error here; one broken listing already says why on its own card.
+            var errors = (data.sources || []).filter(function (item) { return item.error; });
             if (errors.length) { reportError(new Error('Storefront refresh failed: ' + errors[0].error +
                 (errors.length > 1 ? ' (' + errors.length + ' errors)' : '') + '. Themes it already found are still shown.')); }
         }
@@ -524,7 +525,7 @@
             refreshing = api('POST', '/api/store/refresh', silent ? { id: id || undefined, automatic: true } : id ? { id: id } : {}).then(function (data) {
                 return loadStore(false).then(function () {
                     refreshing = null; storeErrors(data);
-                    if (!silent && !(data.sources || []).concat(data.entries || []).some(function (item) { return item.error; })) { toast('Storefront refreshed.', 'ok'); }
+                    if (!silent && !(data.sources || []).some(function (item) { return item.error; })) { toast('Storefront refreshed.', 'ok'); }
                     return data;
                 });
             }, function (err) { refreshing = null; throw err; });
