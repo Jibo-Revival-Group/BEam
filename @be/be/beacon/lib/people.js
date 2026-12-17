@@ -452,6 +452,20 @@ function ensureOwner () {
     });
 }
 
+/** Members still marked invited/pending (e.g. from the old Jibo app) are accepted: there is no app left to accept them in. */
+function acceptInvites () {
+    const jibo = ensureRobot();
+    return jibo.kb.onInit().then(() => loadRootAndLoop(jibo)).then((results) => {
+        if (!results[0]) return null; // the KB hasn't loaded the loop yet (early boot)
+        const pending = (results[1] || []).filter((looper) => !isRobotMember(looper) && looper.data &&
+            ['accepted', 'removed', 'declined'].indexOf(looper.data.status || 'accepted') < 0);
+        return pending.reduce((chain, looper) => chain.then(() => {
+            looper.data.status = 'accepted';
+            return asPromise((cb) => looper.save(cb));
+        }), Promise.resolve()).then(() => pending.length);
+    });
+}
+
 /**
  * The cloud learns which robot a voice turn is from by the one loop member with an accountId: the robot
  * member (type robot, accountId = robot id). Loops made on the robot (OOBE PM) have none, so commute,
@@ -571,6 +585,7 @@ function clearPhoto (memberId) {
 }
 
 module.exports = {
+    acceptInvites,
     ensureOwner,
     ensureRobotMember,
     PLACEHOLDER_OWNER,

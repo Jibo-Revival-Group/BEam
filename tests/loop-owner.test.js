@@ -75,3 +75,17 @@ people.ensureOwner().then(added => {
     console.log('Empty loop gets placeholder owner FirstName LastName passed');
     console.log('Loop gets a robot member carrying the robot id passed');
 }).catch(err => { console.error(err); process.exit(1); });
+
+// Pending invitations (old Jibo app) are accepted; accepted, removed, declined and the robot are left alone.
+setTimeout(() => {
+    const kid = node({ firstName: 'Kid', type: 'member', status: 'invited' }), gone = node({ firstName: 'Old', status: 'removed' }),
+        bot = node({ type: 'robot', status: 'pending' }, { isJibo: true }), ok = node({ firstName: 'Zane', status: 'accepted' });
+    setup([kid, gone, bot, ok]);
+    people.acceptInvites().then(n => {
+        assert.strictEqual(n, 1); assert.strictEqual(kid.data.status, 'accepted'); assert.strictEqual(kid.saved, 1);
+        assert.strictEqual(gone.data.status, 'removed'); assert.strictEqual(bot.data.status, 'pending');
+        assert.strictEqual(ok.saved, 0);
+        root = null; return people.acceptInvites();
+    }).then(n => { assert.strictEqual(n, null); console.log('accept invites ok'); })
+      .catch(err => { console.error(err); process.exit(1); });
+}, 200);

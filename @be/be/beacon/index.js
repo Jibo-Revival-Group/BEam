@@ -140,7 +140,12 @@ function start (options, callback) {
         // At boot the KB may not have loaded the loop yet (null): try again every 30 s for 10 minutes.
         const robotMember = (tries) => {
             try {
-                require('./lib/people').ensureRobotMember(require('os').hostname())
+                const people = require('./lib/people');
+                people.ensureRobotMember(require('os').hostname())
+                    .then((added) => people.acceptInvites().then((accepted) => {
+                        if (accepted) warn('accepted ' + accepted + ' pending loop invitation(s)');
+                        return added;
+                    }))
                     .then((added) => {
                         if (added) warn('loop had no robot member with its id: added it');
                         else if (added === null && tries > 1) setTimeout(() => robotMember(tries - 1), 30000);
