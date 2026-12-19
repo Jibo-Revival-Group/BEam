@@ -27,6 +27,7 @@ function set(enabled) {
 // The Store card's "Update" rule (public/themes.js): a newer GitHub release, else a different version.
 function newer(installed, entry) {
     if (!entry || entry.error || !entry.manifest || (entry.compatibility && entry.compatibility.status === 'incompatible')) { return false; }
+    if (installed.compatibility && installed.compatibility.blocked) { return false; } // turned off by the 5x1 Store
     const release = installed.origin && installed.origin.release;
     return entry.release && release ? entry.release.id > release.id : installed.manifest.version !== entry.manifest.version || !!entry.release;
 }

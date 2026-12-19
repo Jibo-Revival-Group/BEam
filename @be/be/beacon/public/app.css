@@ -1255,6 +1255,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 
 .store-card .store-warning { margin: -8px 0 16px; padding: 8px 10px; border-radius: 8px; font-size: 13px; line-height: 1.4; color: #8a4b00; background: #fff3d6; border: 1px solid #f0c66b; }
 :root[data-appearance="dark"] .store-card .store-warning { color: #ffd88a; background: #3a2c10; border-color: #8a6a24; }
+.store-card-blocked .store-card-banner, .store-card-blocked .store-card-name, .store-card-blocked .store-description { filter: grayscale(1); opacity: .55; }
+.store-card .store-blocked { margin: 0 0 8px; font-weight: 600; }
 
 /* Store details: who made it and what a skill can do, as cards under the README */
 .details-about { clear: both; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); }

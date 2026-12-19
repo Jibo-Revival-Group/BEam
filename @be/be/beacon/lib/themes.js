@@ -79,7 +79,23 @@ function create(options) {
             if (!Array.isArray(s.themes) || !Array.isArray(s.sources)) { throw new Error(); } return s;
         } catch (err) { throw packages.fail('Theme state is unreadable; restore state.json before changing themes'); }
     }
-    function save(s) { atomic(path.join(root, 'state.json'), s); }
+    function save(s) { atomic(path.join(root, 'state.json'), s); blockCache = listFrom(s); }
+    // The 5x1 Store's "blocked" list, as last fetched (kept in state.json, so it holds offline and across restarts).
+    // Only the official store's list counts: another storefront must not be able to turn off other people's skills.
+    let blockCache = null;
+    function listFrom(s) { const official = s.sources.filter(v => v.url === stores.DEFAULT_SOURCE)[0]; return official && official.blocked || []; }
+    function blocklist() { if (!blockCache) { try { blockCache = listFrom(read()); } catch (err) { return []; } } return blockCache; }
+    // item: an installed theme/skill, a Store listing, or { manifest, origin } for one being installed.
+    function blockFor(item) {
+        const m = item.manifest || {}, type = item.type || m.type;
+        return stores.blockedBy(blocklist(), { type: type, url: item.url || item.origin && item.origin.url, package: item.packageName || (type === 'theme' ? m.name : undefined) });
+    }
+    // A theme in use (or part of the mix in use) that the Store has blocked.
+    function activeBlocked(s) {
+        const a = s.active; if (!a || a.builtin) { return false; }
+        const ids = a.mix ? [a.mix.eye, a.mix.menu, a.mix.extras] : [a.id];
+        return s.themes.some(t => ids.indexOf(t.id) >= 0 && !!blockFor(t));
+    }
     function mutate(fn, timeout) {
         const result = queue.then(() => operations.run('Theme operation', opts.operationTimeout || timeout || 30000, fn));
         queue = result.catch(() => {}); return result;
@@ -88,8 +104,11 @@ function create(options) {
         if (!/^[a-f0-9]{24}$/.test(revision || '')) { throw packages.fail('Invalid theme revision'); }
         return path.join(root, 'packages', revision);
     }
-    function compat(manifest) {
-        const current = version(); const minimum = manifest.supported;
+    function compat(manifest, item) {
+        const current = version(); const minimum = manifest && manifest.supported;
+        // Turned off by the 5x1 Store: same as incompatible everywhere (no launch, menu button, apply or install), with the Store's reason.
+        const block = item && blockFor(item);
+        if (block) { return { current: current, minimum: minimum || null, status: 'incompatible', blocked: true, message: block.reason }; }
         // Skills made for 3.2.0 (permissions, settings) or later only: older ones stay installed but turned off.
         if (manifest.type === 'skill' && (!minimum || compare(minimum, SKILL_MINIMUM) < 0)) {
             return { current: current, minimum: minimum || null, status: 'incompatible', outdated: true,
@@ -97,11 +116,11 @@ function create(options) {
         }
         return { current: current, minimum: minimum, status: !minimum ? 'compatible' : !current ? 'unverified' : compare(current, minimum) >= 0 ? 'compatible' : 'incompatible' };
     }
-    function check(m) { const c = compat(m); if (c.status === 'incompatible') { throw packages.fail(m.name + ' needs version ' + c.minimum + ' or newer (installed: ' + c.current + ')'); } }
+    function check(m, item) { const c = compat(m, item); if (c.status === 'incompatible') { throw packages.fail(c.blocked ? c.message : m.name + ' needs version ' + c.minimum + ' or newer (installed: ' + c.current + ')'); } }
     function inventory() {
         const s = read(); return { active: s.active ? s.active.id : null, mix: s.active && s.active.mix ? Object.assign({ parts: s.active.parts }, s.active.mix) : null,
             jiboTbdVersion: version(), live: renderer.status(),
-            themes: s.themes.map(t => Object.assign({}, t, { compatibility: compat(t.manifest), active: !!(s.active && s.active.id === t.id),
+            themes: s.themes.map(t => Object.assign({}, t, { compatibility: compat(t.manifest, t), active: !!(s.active && s.active.id === t.id),
                 pending: !!(s.active && s.active.id === t.id && s.active.revision !== t.revision) })) };
     }
     function catalog() {
@@ -110,7 +129,7 @@ function create(options) {
             if (e.stock) { return; }
             const id = stores.hash(source.id + ':' + e.url);
             entries.push(Object.assign({}, e, { id: id, sourceId: source.id, starred: (s.starred || []).indexOf(repoName(e.url)) >= 0,
-                compatibility: e.manifest ? compat(e.manifest) : null }));
+                compatibility: e.manifest || blockFor(e) ? compat(e.manifest, e) : null }));
         }));
         return { sources: s.sources, entries: entries, jiboTbdVersion: version(), catalogVersion: s.catalogVersion || 1 };
     }
@@ -133,16 +152,16 @@ function create(options) {
                 if (latestRefresh[source.id] === refresh) { delete latestRefresh[source.id]; }
             });
         }
-        const results = [];
+        const results = []; let before;
         return operations.run('Storefront refresh', opts.refreshTimeout || 120000, operation => selected.reduce((chain, source) => chain.then(() => {
             operation.check(); return Promise.resolve().then(() => store.catalog(source.url, operation)).then(entries => {
                 operation.check();
-                results.push({ id: source.id, entries: entries, refreshedAt: new Date().toISOString(), error: null });
+                results.push({ id: source.id, entries: entries, blocked: entries.blocked || [], refreshedAt: new Date().toISOString(), error: null });
             }).catch(err => { operation.check(); results.push({ id: source.id, error: err.message }); });
         }), Promise.resolve())).catch(err => {
             selected.forEach(source => { if (!results.some(r => r.id === source.id)) { results.push({ id: source.id, error: err.message }); } });
         }).then(() => mutate(() => {
-            const fresh = read();
+            const fresh = read(); before = JSON.stringify(listFrom(fresh));
             results.forEach(result => {
                 const source = fresh.sources.filter(v => v.id === result.id)[0];
                 // A slower tab must not replace the newest refresh's data or error.
@@ -154,8 +173,15 @@ function create(options) {
             release();
             // Background refreshes fetch every banner now, so the Store shows them from disk at once.
             if (automatic === true) { value.entries.forEach(entry => { banner(entry.id).catch(() => {}); }); }
-            return value;
+            return enforce(JSON.stringify(blocklist()) !== before).then(() => value);
         }, err => { release(); throw err; });
+    }
+    // After a refresh: a blocked theme in use goes back to the stock look (as removing it would), and when the list
+    // changed, skills follow it (menu buttons, background scripts). Unblocked items simply work again; nothing is re-applied.
+    function enforce(changed) {
+        return (activeBlocked(read()) ? activate(null) : Promise.resolve())
+            .then(() => { if (changed) { (opts.onBlocklist || (() => require('./custom-skills').reapply()))(); } })
+            .catch(err => console.warn('[themes] applying the Store blocked list failed:', err && err.message));
     }
     function addSource(value) {
         return mutate(() => {
@@ -197,7 +223,7 @@ function create(options) {
         return packages.validate(files).then(theme => {
             operation.check();
             animationAssets.plan(theme);
-            check(theme.manifest);
+            check(theme.manifest, { manifest: theme.manifest, origin: origin });
             const s = read(); const revision = crypto.randomBytes(12).toString('hex'); const dest = dir(revision);
             const staged = Object.assign({}, theme, { revision: revision, origin: origin, readmeUrl: origin.readmeUrl || null, installedAt: new Date().toISOString() });
             try {
@@ -234,6 +260,8 @@ function create(options) {
                 if (!entry || entry.error) { throw packages.fail('Refresh this storefront before installing its theme'); }
                 origin = { kind: 'store', url: entry.url, sourceId: entry.sourceId, developer: entry.developer, stars: entry.stars };
             }
+            const block = blockFor({ type: 'theme', url: origin.url });
+            if (block) { throw packages.fail(block.reason); }
             return Promise.resolve().then(() => store.download(origin.url, operation)).then(result => {
                 operation.check();
                 operation.progress({ state: 'validating', percent: null });
@@ -272,7 +300,7 @@ function create(options) {
             const id = mix[part] === undefined ? null : mix[part];
             if (id === null || (part === 'eye' && id === builtinEye.ID)) { pick[part] = id; return; }
             const t = s.themes.filter(v => v.id === id)[0]; if (!t) { throw packages.fail('Theme not found for ' + part); }
-            check(t.manifest); pick[part] = t;
+            check(t.manifest, t); pick[part] = t;
         });
         const names = Object.keys(PARTS).map(part => pick[part] && pick[part].manifest ? pick[part].manifest.name : pick[part] ? '3D Eye' : 'None');
         const revision = crypto.randomBytes(12).toString('hex'), dest = dir(revision);
@@ -312,7 +340,7 @@ function create(options) {
             const builtin = id === builtinEye.ID, mixed = id === 'mix';
             if (id !== null && !builtin && !mixed && (typeof id !== 'string' || !/^[a-f0-9]{24}$/.test(id))) { throw packages.fail('Use a theme ID or null for None'); }
             const s = read(); const theme = mixed ? compose(mix, s) : id && !builtin ? s.themes.filter(t => t.id === id)[0] : null;
-            if (id && !builtin && !theme) { throw packages.fail('Theme not found'); } if (theme && !mixed) { check(theme.manifest); }
+            if (id && !builtin && !theme) { throw packages.fail('Theme not found'); } if (theme && !mixed) { check(theme.manifest, theme); }
             const old = s.active, eyeBuiltin = builtin || !!(mixed && theme.mix.eye === builtinEye.ID);
             function dropMix() { if (mixed) { try { removeTree(dir(theme.revision)); } catch (err) { /* retained orphan */ } } }
             return renderer.prepare(theme, theme && dir(theme.revision)).then(prepared => {
@@ -354,7 +382,7 @@ function create(options) {
                     readmeUrl = 'https://raw.githubusercontent.com/' + repo[1] + '/' + repo[2] + '/' + t.origin.commit + '/README.md';
                 } else if (!repo) { readmeUrl = url.resolve(t.origin.url, 'README.md'); }
             }
-            return Promise.resolve(Object.assign({}, t, { readmeUrl: readmeUrl, compatibility: compat(t.manifest) }));
+            return Promise.resolve(Object.assign({}, t, { readmeUrl: readmeUrl, compatibility: compat(t.manifest, t) }));
         }
         const entry = catalog().entries.filter(v => v.id === id)[0]; if (!entry) { return Promise.reject(packages.fail('Store entry not found')); }
         return Promise.resolve(entry);
@@ -410,6 +438,14 @@ function create(options) {
     }
     function start() {
         try { migrate(); } catch (err) { console.warn('[themes] eye migration failed:', err.message); return; }
+        // Offline start: a theme the Store blocked (cached list) starts as the stock look, before the renderer applies anything.
+        try {
+            const s = read();
+            if (activeBlocked(s)) {
+                const old = s.active; s.active = null; save(s);
+                if (old.revision && !s.themes.some(t => t.revision === old.revision)) { removeTree(dir(old.revision)); }
+            }
+        } catch (err) { console.warn('[themes] Store blocked list at start:', err.message); }
         renderer.start(() => mutate(operation => {
             const s = read(); const theme = activeTheme(s); if (theme) { check(theme.manifest); }
             return renderer.prepare(theme, theme && dir(theme.revision)).then(p => {

@@ -273,6 +273,23 @@ async function run() {
     calls.length = 0; await stars[0].onclick();
     assert.deepStrictEqual(calls.filter(c => c.url === '/api/store/star').map(c => c.data), [{ id: 'many', starred: true }]);
     ids['store-sort-field'].value = 'votes';
+    // Blocked by the 5x1 Store: the listing is hidden; the installed theme is greyed out, says why (as plain text) and can be removed.
+    const reason = '<img src=x onerror=alert(1)> Removed for graphics featuring gore.';
+    const goryTheme = Object.assign({}, theme, { id: 'gory-id', manifest: { name: 'Gory', version: '1.0.0' }, origin: { kind: 'store', url: 'https://github.com/a/gory' },
+        compatibility: { status: 'incompatible', blocked: true, message: reason } });
+    inventory = { active: null, live: { live: true }, themes: [goryTheme] };
+    catalog.entries.push({ id: 'gory', sourceId: 'official', name: 'Gory', url: 'https://github.com/a/gory', manifest: goryTheme.manifest, compatibility: goryTheme.compatibility },
+        { id: 'hidden', sourceId: 'official', name: 'Hidden', url: 'https://github.com/a/hidden', manifest: { name: 'Hidden', version: '1.0.0' }, compatibility: { status: 'incompatible', blocked: true, message: 'x' } });
+    await ui.loadStore(false);
+    assert(!names().includes('Hidden'), 'Blocked listings are hidden');
+    const gory = ids['store-list'].children.filter(c => all(c).some(n => n.className === 'store-card-name' && n.textContent === 'Gory'));
+    assert.strictEqual(gory.length, 1, 'An installed blocked theme shows once'); assert(gory[0].className.includes('store-card-blocked'));
+    assert(all(gory[0]).some(n => n.textContent === 'Turned off by the 5x1 Store'));
+    assert(all(gory[0]).some(n => n.tagName === 'p' && n.textContent === reason && !n.children.length), 'The reason is literal text');
+    assert(!all(gory[0]).some(n => n.tagName === 'img' && n.src === 'x'), 'HTML in the reason is never parsed');
+    const goryButtons = all(gory[0]).filter(n => n.tagName === 'button');
+    assert(goryButtons.some(b => b.textContent === 'Remove' && !b.disabled), 'Remove stays available');
+    assert(goryButtons.some(b => b.textContent === 'Apply' && b.disabled), 'A blocked theme cannot be applied');
     console.log('Theme/store UI flows, separate upload/apply, source input, README sanitization and modal dismissal passed');
 }
 run().catch(e => { console.error(e); process.exitCode = 1; });

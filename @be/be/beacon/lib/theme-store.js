@@ -127,6 +127,30 @@ function entries(data, section, base) {
     if (out.length > 100) { throw pkg.fail('Store has too many entries'); }
     return out;
 }
+// The store's "blocked" list: { url, reason, type?, name?, package? }. Bad entries are skipped so one typo can't break the Store.
+function blockedList(data, base) {
+    // An unknown type is skipped rather than read as "either", so a typo never turns off more than meant.
+    return (Array.isArray(data.blocked) ? data.blocked : []).filter(b => b && typeof b === 'object' && [undefined, 'skill', 'theme'].indexOf(b.type) >= 0).map(b => {
+        let u = null; try { u = typeof b.url === 'string' ? normalize(url.resolve(base, b.url)) : null; } catch (err) { /* package-only entry */ }
+        const out = { url: u, type: b.type || null,
+            reason: typeof b.reason === 'string' && b.reason.trim() ? b.reason.trim().slice(0, 500) : 'Removed by the 5x1 Store.' };
+        ['name', 'package'].forEach(k => { if (typeof b[k] === 'string' && b[k]) { out[k] = b[k].slice(0, 200); } });
+        return out;
+    }).filter(b => b.url || b.package).slice(0, 1000);
+}
+// Same repository whatever the case, http/https, .git or trailing slash.
+function sameOrigin(a, b) {
+    function key(v) {
+        let n; try { n = normalize(v).replace(/^http:/, 'https:'); } catch (err) { return null; }
+        return n.indexOf('https://github.com/') === 0 ? n.toLowerCase() : n;
+    }
+    const x = a && key(a); return !!x && x === (b && key(b));
+}
+// The block entry for an installed item, store listing or upload ({ type, url, package }), or null.
+function blockedBy(list, item) {
+    return (list || []).filter(b => (!b.type || b.type === item.type) &&
+        (sameOrigin(b.url, item.url) || (!!b.package && b.package === item.package)))[0] || null;
+}
 function create(fetcher) {
     const network = fetcher || request;
     const repoCache = Object.create(null), releaseCache = Object.create(null);
@@ -201,6 +225,7 @@ function create(fetcher) {
             const themes = items.filter(item => item.type === 'theme' || item.type === 'skill' || item.type === 'voice');
             // Small batches avoid overwhelming robot memory/network on large storefronts.
             let chain = Promise.resolve(); const out = [];
+            out.blocked = blockedList(r.data, r.base); // themes.js honours this only for the official 5x1 Store
             themes.forEach(item => { chain = chain.then(() => {
                 if (item.stock) { out.push(item); return; }
                 return detail(item.url, operation).then(d => {
@@ -274,4 +299,4 @@ function create(fetcher) {
     return { catalog: catalog, detail: detail, download: download, banner: banner, forget: forget };
 }
 module.exports = { create: create, normalize: normalize, hash: hash, paragraph: paragraph,
-    DEFAULT_SOURCE: DEFAULT_SOURCE, MIRROR: MIRROR, entries: entries, request: request, mirrored: mirrored };
+    DEFAULT_SOURCE: DEFAULT_SOURCE, MIRROR: MIRROR, entries: entries, request: request, mirrored: mirrored, blockedList: blockedList, blockedBy: blockedBy };

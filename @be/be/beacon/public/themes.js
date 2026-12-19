@@ -385,7 +385,8 @@
             });
             ['theme', 'skill', 'voice'].forEach(function (category) {
             var isSkill = category === 'skill', isVoice = category === 'voice';
-            var remoteEntries = data.entries.filter(function (entry) { return (entry.type || 'theme') === category; });
+            // Items the 5x1 Store has blocked are not listed; an installed one still shows below, turned off.
+            var remoteEntries = data.entries.filter(function (entry) { return (entry.type || 'theme') === category && !(entry.compatibility && entry.compatibility.blocked); });
             var list = $(isSkill ? '#store-skill-list' : isVoice ? '#store-voice-list' : '#store-list'); list.textContent = '';
             var entries = isSkill ? [] : [{ name: isVoice ? 'Jibo' : 'None', stock: true }], seen = Object.create(null);
             if (!isSkill && !isVoice) { entries.push({ name: '3D Eye', stock: true, builtin: EYE3D }); }
@@ -460,6 +461,8 @@
                     if (apply) { apply.className = 'btn btn-primary store-apply'; }
                     content.appendChild(el('p', 'hint', 'Installed v' + existing.manifest.version + (existing.pending ? ' · New version ready to apply' : '')));
                     if (existing.compatibility.status === 'unverified') { content.appendChild(el('p', 'hint', 'Compatibility unverified')); }
+                    // The Store's reason follows as plain text (textContent), exactly as written.
+                    if (existing.compatibility.blocked) { card.className += ' store-card-blocked'; content.appendChild(el('p', 'store-warning store-blocked', 'Turned off by the 5x1 Store')); }
                     if (existing.compatibility.status === 'incompatible' && (!entry.compatibility || entry.compatibility.status !== 'incompatible')) {
                         content.appendChild(el('p', 'hint', existing.compatibility.message || 'Needs version ' + existing.manifest.supported + ' or newer'));
                     }

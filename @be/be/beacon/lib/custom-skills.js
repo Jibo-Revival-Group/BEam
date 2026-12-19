@@ -30,8 +30,9 @@ function create(options) {
         return path.join(root, 'packages', item.revision, item.packageRoot);
     }
     function resolve(id) { const item = read().skills.filter(s => s.packageName === id)[0]; return item ? directory(item) : null; }
-    function compatibility(m) { return (opts.compatibility || require('./themes').compatibility)(m); }
-    function inventory() { return { skills: read().skills.map(s => Object.assign({}, s, { compatibility: compatibility(s.manifest) })) }; }
+    // item lets the 5x1 Store's blocked list turn a skill off (themes.js compat).
+    function compatibility(m, item) { return (opts.compatibility || require('./themes').compatibility)(m, item); }
+    function inventory() { return { skills: read().skills.map(s => Object.assign({}, s, { compatibility: compatibility(s.manifest, s) })) }; }
     function mutate(work) {
         const result = queue.then(() => operations.run('Skill operation', opts.timeout || 120000, work));
         queue = result.catch(() => {}); return result;
@@ -69,7 +70,7 @@ function create(options) {
                 const err = packages.fail(skill.manifest.name + ' asks for: ' + missing.join(', ') + '. Allow it to install.');
                 err.status = 409; err.detail = missing.join(','); throw err;
             }
-            const compat = compatibility(skill.manifest);
+            const compat = compatibility(skill.manifest, { manifest: skill.manifest, packageName: skill.packageName, origin: origin });
             if (compat.status === 'incompatible') { throw packages.fail(compat.message || skill.manifest.name + ' needs version ' + compat.minimum + ' or newer'); }
             const state = read(), previous = state.skills.slice(), old = state.skills.filter(s => s.id === skill.id)[0];
             if (old && old.origin.url && origin.url && old.origin.url !== origin.url) { throw packages.fail('This skill is installed from another source; remove it first'); }
@@ -112,6 +113,7 @@ function create(options) {
             operation.progress = update => { operation.check(); Object.assign(progressState, update); };
             const entry = (opts.catalog ? opts.catalog() : require('./themes').catalog()).entries.filter(e => e.id === entryId && e.type === 'skill')[0];
             if (!entry || entry.error) { throw packages.fail('Refresh the storefront before installing this skill'); }
+            if (entry.compatibility && entry.compatibility.blocked) { throw packages.fail(entry.compatibility.message); }
             return store.download(entry.url, operation).then(result => mutate(commit => installFiles(result.files,
                 { kind: 'store', url: entry.url, commit: result.commit, release: result.release || null, readmeUrl: result.readmeUrl, developer: entry.developer, stars: entry.stars },
                 { check: () => { operation.check(); commit.check(); } }, accept)));
@@ -130,6 +132,15 @@ function create(options) {
         if (opts.onChange) { opts.onChange(); } else { require('./menu-layout').sync(); }
         return inventory();
     }); }
+    // The Store's blocked list changed: blocked skills lose their menu button and background script, unblocked ones get them back.
+    function reapply() {
+        if (opts.onChange) { opts.onChange(); return; }
+        require('./menu-layout').sync();
+        const background = require('../../background-skills'), running = background.running();
+        inventory().skills.forEach(s => {
+            if ((s.compatibility.status === 'incompatible') === (running.indexOf(s.packageName) >= 0)) { background.restart(s.packageName); }
+        });
+    }
     function asset(id, name) {
         const item = read().skills.filter(s => s.id === id)[0];
         if (!item || ['icon.png', 'banner.png'].indexOf(name) < 0) { throw packages.fail('Unknown skill asset'); }
@@ -147,7 +158,7 @@ function create(options) {
         if (!fs.existsSync(packagesRoot)) { return; }
         fs.readdirSync(packagesRoot).forEach(revision => { if (/^[a-f0-9]{24}$/.test(revision) && !state.skills.some(s => s.revision === revision)) { removeTree(path.join(packagesRoot, revision)); } });
     }
-    return { inventory: inventory, resolve: resolve, validate: validate, install: install, upload: upload, remove: remove, asset: asset, details: details, cleanup: cleanup,
+    return { inventory: inventory, resolve: resolve, validate: validate, install: install, upload: upload, remove: remove, asset: asset, details: details, cleanup: cleanup, reapply: reapply,
         ids: () => read().skills.map(s => s.packageName), progress: id => !id || progressState.id === id ? Object.assign({}, progressState) : { id: id, state: 'idle' } };
 }
 module.exports = Object.assign(create(), { create: create });
