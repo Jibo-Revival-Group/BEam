@@ -56,7 +56,9 @@
     }
     function failed(error) { field('status').textContent = error.message; }
     field('memory-clear').onclick = function () {
-        if (window.confirm('Clear everything Jibo remembers?')) api('DELETE', 'memory/all').then(showMemory, failed);
+        window.BEaconDialog.ask({ title: 'Clear everything Jibo remembers?', cancel: 'Keep', ok: 'Clear', danger: true }).then(function (ok) {
+            if (ok) api('DELETE', 'memory/all').then(showMemory, failed);
+        });
     };
     function busy(value) { Array.prototype.forEach.call(form.querySelectorAll('button'), function (button) { button.disabled = value; }); }
     form.addEventListener('input', function () { ++revision; render(); });

@@ -153,7 +153,7 @@
     }
 
     function guardBe() {
-        var confirmed = false;
+        var confirmed = false, pending = null;
         function skillName(button) {
             var row = button.closest('.list-group-item'), title = row && row.querySelector('h4');
             return title ? title.firstChild.textContent.trim() : '';
@@ -166,10 +166,16 @@
             if (!stopsBe) { return; }
             event.preventDefault(); event.stopImmediatePropagation();
             var what = button.classList.contains('btn-danger') ? 'Stopping @be/be' : 'Launching ' + skillName(button) + ' stops @be/be, and that';
-            if (window.confirm(what + ' shuts down BEacon, including this very page.\n\nJibo\'s face, voice and skills stop too, and this console stops answering until Be is started again (or Jibo restarts).\n\nStop Be anyway?')) {
-                confirmed = true;
-                try { button.click(); } finally { confirmed = false; }
-            }
+            // The console asks (a BEacon popup over the whole page) and answers with the owner's choice.
+            pending = button; parent.postMessage({ type: 'beacon-stop-be', port: location.port, what: what }, CONSOLE);
         }, true);
+        window.addEventListener('message', function (event) {
+            var m = event.data, button = pending;
+            if (event.origin !== CONSOLE || !m || m.type !== 'beacon-stop-be' || !button) { return; }
+            pending = null;
+            if (!m.stop) { return; }
+            confirmed = true;
+            try { button.click(); } finally { confirmed = false; }
+        });
     }
 }());

@@ -367,10 +367,12 @@
         <div id="theme-details-about" class="details-about"></div>
     </div>
 </div>
-<div id="store-management" class="theme-details" hidden role="dialog" aria-modal="true" aria-labelledby="store-management-title">
-    <div class="theme-details-card store-management-card">
-        <button class="btn" id="close-store-management" type="button">Close</button>
+<div id="store-management" class="full-page" hidden role="dialog" aria-modal="true" aria-labelledby="store-management-title">
+    <div class="full-page-bar">
+        <button class="full-page-back" id="close-store-management" type="button" aria-label="Back to the Store"><span class="icon icon-sm icon-back" aria-hidden="true"></span></button>
         <h2 id="store-management-title">Manage Storefronts</h2>
+    </div>
+    <div class="full-page-body store-management-card">
         <p class="hint">Paste a link to add another store, or a single theme, skill or voice from GitHub.</p>
         <button class="btn btn-primary" data-action="add-store">Add storefront</button>
         <div id="store-sources"></div>
@@ -397,15 +399,15 @@
         </div>
     </div>
 </div>
-<div class="modal" id="skill-settings" hidden role="dialog" aria-modal="true" aria-labelledby="skill-settings-title">
-    <div class="modal-box">
-        <h3 id="skill-settings-title">Settings</h3>
+<div class="full-page" id="skill-settings" hidden role="dialog" aria-modal="true" aria-labelledby="skill-settings-title">
+    <div class="full-page-bar">
+        <button class="full-page-back" id="skill-settings-close" type="button" aria-label="Back to the Store"><span class="icon icon-sm icon-back" aria-hidden="true"></span></button>
+        <h2 id="skill-settings-title">Settings</h2>
+    </div>
+    <div class="full-page-body">
         <div id="skill-settings-fields" class="skill-settings-fields"></div>
         <p class="hint" id="skill-settings-status" role="status" aria-live="polite"></p>
-        <div class="modal-actions">
-            <button class="btn btn-flat" id="skill-settings-close" type="button">Close</button>
-            <button class="btn btn-primary" id="skill-settings-save" type="button">Save</button>
-        </div>
+        <div class="modal-actions"><button class="btn btn-primary" id="skill-settings-save" type="button">Save</button></div>
     </div>
 </div>
 <div class="modal" id="advanced" hidden role="dialog" aria-modal="true" aria-labelledby="advanced-title">
@@ -444,18 +446,6 @@
         </div>
     </div>
 </div>
-<div class="modal" id="modal" hidden>
-    <div class="modal-box">
-        <h3 id="modal-title">Title</h3>
-        <p class="hint" id="modal-hint"></p>
-        <input type="text" id="modal-input" autocomplete="off">
-        <input type="text" id="modal-input-2" autocomplete="off" hidden>
-        <div class="modal-actions">
-            <button class="btn btn-flat" id="modal-cancel">Cancel</button>
-            <button class="btn btn-primary" id="modal-ok">OK</button>
-        </div>
-    </div>
-</div>
 
 <div id="folder-details" class="theme-details" hidden role="dialog" aria-modal="true" aria-labelledby="folder-details-title">
     <form id="folder-form" class="theme-details-card">
@@ -468,6 +458,7 @@
         <div class="modal-actions"><button id="folder-cancel" class="btn" type="button">Cancel</button><button class="btn btn-primary" type="submit">Done</button></div>
     </form>
 </div>
+<script src="dialog.js"></script>
 <script src="menu-editor.js"></script>
 <script src="themes.js"></script>
 <script src="agent.js"></script>

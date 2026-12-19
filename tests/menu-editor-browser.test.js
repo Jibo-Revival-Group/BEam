@@ -8,7 +8,7 @@ const layout = menu.create({ root: temp, skills: { inventory: () => ({ skills: [
 const root = path.resolve(__dirname, '../@be/be/beacon/public');
 let installed = false, installFailed = true, saved = null;
 let menuSaveAttempts = 0, failNextMenuSave = false, delayNextMenuSave = false, pendingMenuResponse = null;
-const uploadedIcons = [];
+const uploadedIcons = [], deletes = [];
 const skill = { id: 'bad-apple', revision: 'revision', packageName: '@be/bad-apple', manifest: { name: 'Bad Apple', version: '1.0.0', type: 'skill', buttonColor: ['#58586D', '#282735'] }, images: { 'banner.png': {} }, compatibility: { status: 'compatible' }, origin: { url: 'https://github.com/example/BadApple' } };
 const entries = [{ id: 'skill-entry', name: 'Bad Apple', type: 'skill', url: skill.origin.url, developer: 'example', stars: 42, manifest: skill.manifest, compatibility: { status: 'compatible' }, description: 'Bad Apple on Jibo.' },
     { id: 'theme-entry', name: 'Astra', type: 'theme', developer: 'theme-dev', stars: 12, manifest: { name: 'Astra', version: '1.0.0', type: 'theme' }, compatibility: { status: 'compatible' }, description: 'An example theme.' }];
@@ -42,7 +42,7 @@ const server = http.createServer((req, res) => {
                 if (url.pathname === '/api/skills/custom') { data = { skills: installed ? [skill] : [] }; }
                 if (url.pathname === '/api/skills/install') { if (installFailed) { res.statusCode = 400; data = { error: 'Download connection failed. Retry.' }; } else { installed = true; data = { skills: [skill] }; } }
                 if (url.pathname === '/api/skills/progress') { data = { id: url.searchParams.get('id'), state: 'downloading', percent: 50 }; }
-                if (url.pathname === '/api/skills' && req.method === 'DELETE') { installed = false; data = { skills: [] }; }
+                if (url.pathname === '/api/skills' && req.method === 'DELETE') { deletes.push(url.search); installed = false; data = { skills: [] }; }
                 res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(data));
             } catch (err) { res.writeHead(400, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ error: err.message })); }
         }); return;
@@ -189,7 +189,40 @@ const server = http.createServer((req, res) => {
         assert.strictEqual(await page.locator('#store-skill-list .store-install').isEnabled(), true, 'Failure releases install UI');
         installFailed = false; await page.locator('#store-skill-list .store-install').click(); await page.locator('#skill-notice-yes').click(); await page.locator('#store-skill-list .store-install', { hasText: 'Remove' }).waitFor();
         assert.strictEqual(await page.locator('#store-skill-list .store-apply').count(), 0, 'Skills do not have theme Apply actions');
-        page.on('dialog', d => d.accept()); await page.locator('#store-skill-list .store-install').click(); await page.locator('#store-skill-list .store-install', { hasText: 'Install' }).waitFor();
+        // Remove asks in a BEacon popup (no browser dialogs at all): Keep does nothing; Remove deletes saved data only when ticked.
+        page.on('dialog', d => { errors.push('native ' + d.type() + ' dialog'); d.dismiss(); });
+        const removeDialog = page.locator('.beacon-dialog[role="dialog"]');
+        await page.locator('#store-skill-list .store-install').click(); await removeDialog.waitFor();
+        assert.strictEqual(await removeDialog.locator('h3').textContent(), 'Remove Bad Apple?');
+        assert.strictEqual(await page.evaluate(() => document.activeElement.textContent), 'Keep', 'the safe choice has focus');
+        assert(await page.evaluate(() => document.documentElement.classList.contains('has-dialog') && getComputedStyle(document.body).overflow === 'hidden'), 'the page behind does not scroll');
+        await page.keyboard.press('Tab'); await page.keyboard.press('Tab'); await page.keyboard.press('Tab');
+        assert.strictEqual(await page.evaluate(() => !!document.activeElement.closest('.beacon-dialog')), true, 'focus stays in the popup');
+        await page.keyboard.press('Escape'); await removeDialog.waitFor({ state: 'detached' });
+        assert.strictEqual(deletes.length, 0, 'Escape keeps the skill');
+        assert(!(await page.evaluate(() => document.documentElement.classList.contains('has-dialog'))), 'scrolling comes back');
+        await page.locator('#store-skill-list .store-install').click(); await removeDialog.locator('button', { hasText: 'Keep' }).click();
+        assert.strictEqual(deletes.length, 0, 'Keep keeps the skill');
+        await page.locator('#store-skill-list .store-install').click(); await removeDialog.locator('button.btn-danger', { hasText: 'Remove' }).click();
+        await page.locator('#store-skill-list .store-install', { hasText: 'Install' }).waitFor();
+        assert.deepStrictEqual(deletes, ['?id=bad-apple'], 'Remove alone keeps saved data');
+        installed = true; await page.evaluate(() => { location.hash = 'status'; }); await page.evaluate(() => { location.hash = 'store'; });
+        await page.locator('#store-skill-list .store-install', { hasText: 'Remove' }).waitFor(); await page.locator('#store-skill-list .store-install').click();
+        await removeDialog.locator('input[type="checkbox"]').check(); await removeDialog.locator('button.btn-danger').click();
+        await page.locator('#store-skill-list .store-install', { hasText: 'Install' }).waitFor();
+        assert.deepStrictEqual(deletes[1], '?id=bad-apple&data=1', 'ticked: its saved data goes too');
+        // The Store's menu opens with nothing highlighted; Manage Storefronts is a full page that keeps the Store from scrolling.
+        await page.locator('#store-options-button').click();
+        assert.strictEqual(await page.evaluate(() => getComputedStyle(document.getElementById('manage-storefronts')).backgroundColor === getComputedStyle(document.getElementById('upload-store-zip')).backgroundColor), true, 'no item looks selected after a click');
+        await page.locator('#manage-storefronts').click(); await page.locator('#store-management.full-page').waitFor();
+        assert(await page.evaluate(() => { const r = document.getElementById('store-management').getBoundingClientRect(); return r.top === 0 && r.left === 0 && r.width === innerWidth && r.height === innerHeight; }), 'Manage Storefronts covers the page');
+        assert(await page.evaluate(() => document.documentElement.classList.contains('has-dialog')));
+        await page.locator('#store-management [data-action="add-store"]').click(); await page.locator('.beacon-dialog input').waitFor();
+        await page.keyboard.press('Escape'); await page.locator('.beacon-dialog').waitFor({ state: 'detached' });
+        assert.strictEqual(await page.locator('#store-management').isVisible(), true, 'Escape in the popup leaves the full page open');
+        assert(await page.evaluate(() => document.documentElement.classList.contains('has-dialog') && document.activeElement.getAttribute('data-action') === 'add-store'), 'lock kept, focus back on Add storefront');
+        await page.locator('#close-store-management').click();
+        assert(!(await page.evaluate(() => document.documentElement.classList.contains('has-dialog'))));
         assert.strictEqual(await page.locator('#github-auth-start').count(), 0, 'The Store has no GitHub sign-in');
         await page.setViewportSize({ width: 390, height: 844 }); await page.evaluate(() => { location.hash = 'menu'; }); await page.locator('#panel-menu.is-active').waitFor();
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));

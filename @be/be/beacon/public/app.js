@@ -108,44 +108,9 @@
         $('#live-dot').classList.toggle('is-down', !up);
     }
 
-    /** Small prompt dialog; resolves with the entered value(s) or null. */
-    function prompt2 (options) {
-        return new Promise(function (resolve) {
-            var modal = $('#modal');
-            var input = $('#modal-input');
-            var input2 = $('#modal-input-2');
-
-            $('#modal-title').textContent = options.title;
-            $('#modal-hint').textContent = options.hint || '';
-            input.placeholder = options.placeholder || '';
-            input.value = options.value || '';
-            input2.hidden = !options.placeholder2;
-            input2.placeholder = options.placeholder2 || '';
-            input2.value = options.value2 || '';
-            modal.hidden = false;
-            setTimeout(function () { input.focus(); input.select(); }, 30);
-
-            function close (result) {
-                modal.hidden = true;
-                $('#modal-ok').onclick = null;
-                $('#modal-cancel').onclick = null;
-                modal.onkeydown = null;
-                resolve(result);
-            }
-
-            function submit () {
-                var value = input.value.trim();
-                if (!value) { return; }
-                close(options.placeholder2 ? [value, input2.value.trim()] : value);
-            }
-
-            $('#modal-ok').onclick = submit;
-            $('#modal-cancel').onclick = function () { close(null); };
-            modal.onkeydown = function (event) {
-                if (event.key === 'Enter') { submit(); }
-                if (event.key === 'Escape') { close(null); }
-            };
-        });
+    /** BEacon's own popup in place of the browser's confirm; resolves null when dismissed. */
+    function ask (options) {
+        return window.BEaconDialog.ask(options);
     }
 
     /* ------------------------------------------------------------- status */
@@ -216,13 +181,13 @@
     }
 
     function deletePhoto (photo) {
-        if (!confirm('Delete this photo?')) { return; }
-        api('DELETE', '/api/photos?id=' + encodeURIComponent(photo.id))
-            .then(function () {
+        ask({ title: 'Delete this photo?', cancel: 'Keep', ok: 'Delete', danger: true }).then(function (ok) {
+            if (!ok) { return; }
+            return api('DELETE', '/api/photos?id=' + encodeURIComponent(photo.id)).then(function () {
                 toast('Photo deleted.', 'ok');
                 return loadPhotos();
-            })
-            .catch(reportError);
+            });
+        }).catch(reportError);
     }
 
     function photoCard (photo) {
@@ -295,7 +260,7 @@
     }
 
     var menuUI = window.BEaconMenuEditor.create({ api: api, toast: toast, reportError: reportError });
-    var themeUI = window.BEaconThemes.create({ api: api, toast: toast, reportError: reportError, prompt: prompt2 });
+    var themeUI = window.BEaconThemes.create({ api: api, toast: toast, reportError: reportError });
 
     /* --------------------------------------------------------------- units */
 
@@ -465,8 +430,9 @@
         });
     });
     $('#jibosync-leave').addEventListener('click', function () {
-        if (!window.confirm('Leave this group? This robot keeps its people but stops sharing them.')) { return; }
-        jiboSyncAction('/api/jibosync/leave');
+        ask({ title: 'Leave this group?', text: 'This robot keeps its people but stops sharing them.', cancel: 'Stay', ok: 'Leave', danger: true }).then(function (ok) {
+            if (ok) { jiboSyncAction('/api/jibosync/leave'); }
+        });
     });
 
     function loadAutoUpdate () {
@@ -607,8 +573,9 @@
         $('#plex-picker').hidden = false; loadPlexLibraries();
     });
     $('#plex-disconnect').addEventListener('click', function () {
-        if (!window.confirm('Disconnect Plex? Jibo forgets your Plex sign-in and server.')) { return; }
-        api('DELETE', '/api/plex').then(showPlex).catch(reportError);
+        ask({ title: 'Disconnect Plex?', text: 'Jibo forgets your Plex sign-in and server.', cancel: 'Keep', ok: 'Disconnect', danger: true }).then(function (ok) {
+            if (ok) { return api('DELETE', '/api/plex').then(showPlex); }
+        }).catch(reportError);
     });
     $('#plex-server-save').addEventListener('click', function () {
         var button = this; button.disabled = true;
@@ -1527,10 +1494,12 @@
             });
         },
         'bbfw-update': function () {
-            if (!window.confirm('Update Jibo’s body firmware now? He stops moving for a few minutes and then restarts. Keep him plugged in.')) { return; }
-            return api('POST', '/api/body-firmware').then(function () {
-                $('#advanced').hidden = true;
-                toast('Updating body firmware. Jibo restarts when it’s done.', 'ok');
+            return ask({ title: 'Update Jibo’s body firmware now?', text: 'He stops moving for a few minutes and then restarts. Keep him plugged in.', cancel: 'Not now', ok: 'Update', danger: true }).then(function (ok) {
+                if (!ok) { return; }
+                return api('POST', '/api/body-firmware').then(function () {
+                    $('#advanced').hidden = true;
+                    toast('Updating body firmware. Jibo restarts when it’s done.', 'ok');
+                });
             });
         },
         'save-hub': saveHub,
@@ -1586,24 +1555,24 @@
         'make-owner': function (button) {
             var memberId = button && button.getAttribute('data-member-id');
             if (!memberId) { return; }
-            if (!confirm('Make this person the Loop owner? The previous owner becomes a regular member.')) {
-                return;
-            }
-            return api('POST', '/api/people/owner', { id: memberId })
-                .then(function (data) {
+            return ask({ title: 'Make this person the Loop owner?', text: 'The previous owner becomes a regular member.', ok: 'Make owner' }).then(function (ok) {
+                if (!ok) { return; }
+                return api('POST', '/api/people/owner', { id: memberId }).then(function (data) {
                     toast('Owner updated. Restart Be if Who-am-I still names the old owner.', 'ok');
                     renderPeople(data);
                 });
+            });
         },
         'remove-person': function (button) {
             var memberId = button && button.getAttribute('data-member-id');
             if (!memberId) { return; }
-            if (!confirm('Remove this person from the Loop?')) { return; }
-            return api('DELETE', '/api/people?id=' + encodeURIComponent(memberId))
-                .then(function (data) {
+            return ask({ title: 'Remove this person from the Loop?', cancel: 'Keep', ok: 'Remove', danger: true }).then(function (ok) {
+                if (!ok) { return; }
+                return api('DELETE', '/api/people?id=' + encodeURIComponent(memberId)).then(function (data) {
                     toast('Person removed.', 'ok');
                     renderPeople(data);
                 });
+            });
         },
         'pick-person-photo': function (button) {
             var memberId = button && button.getAttribute('data-member-id');
@@ -1657,10 +1626,13 @@
         },
         'clear-work': function (button) {
             var memberId = button && button.getAttribute('data-member-id');
-            if (!memberId || !confirm('Remove this work address?')) { return; }
-            return api('DELETE', '/api/people/work?id=' + encodeURIComponent(memberId)).then(function (data) {
-                toast('Work address removed.', 'ok');
-                renderPeople(data);
+            if (!memberId) { return; }
+            return ask({ title: 'Remove this work address?', cancel: 'Keep', ok: 'Remove', danger: true }).then(function (ok) {
+                if (!ok) { return; }
+                return api('DELETE', '/api/people/work?id=' + encodeURIComponent(memberId)).then(function (data) {
+                    toast('Work address removed.', 'ok');
+                    renderPeople(data);
+                });
             });
         },
         'save-home': function (button) {
@@ -1676,10 +1648,13 @@
         },
         'clear-home': function (button) {
             var memberId = button && button.getAttribute('data-member-id');
-            if (!memberId || !confirm('Remove this home address?')) { return; }
-            return api('DELETE', '/api/people/home?id=' + encodeURIComponent(memberId)).then(function (data) {
-                toast('Home address removed.', 'ok');
-                renderPeople(data);
+            if (!memberId) { return; }
+            return ask({ title: 'Remove this home address?', cancel: 'Keep', ok: 'Remove', danger: true }).then(function (ok) {
+                if (!ok) { return; }
+                return api('DELETE', '/api/people/home?id=' + encodeURIComponent(memberId)).then(function (data) {
+                    toast('Home address removed.', 'ok');
+                    renderPeople(data);
+                });
             });
         },
         'save-news': function (button) {
@@ -1699,12 +1674,13 @@
         'clear-calendar': function (button) {
             var memberId = button && button.getAttribute('data-member-id');
             if (!memberId) { return; }
-            if (!confirm('Remove this personal calendar?')) { return; }
-            return api('DELETE', '/api/people/calendar?id=' + encodeURIComponent(memberId))
-                .then(function (data) {
+            return ask({ title: 'Remove this personal calendar?', cancel: 'Keep', ok: 'Remove', danger: true }).then(function (ok) {
+                if (!ok) { return; }
+                return api('DELETE', '/api/people/calendar?id=' + encodeURIComponent(memberId)).then(function (data) {
                     toast('Calendar removed.', 'ok');
                     renderPeople(data);
                 });
+            });
         },
         'clear-person-photo': function (button) {
             var memberId = button && button.getAttribute('data-member-id');
