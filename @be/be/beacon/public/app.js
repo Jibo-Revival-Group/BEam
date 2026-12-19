@@ -108,6 +108,8 @@
         $('#live-dot').classList.toggle('is-down', !up);
     }
 
+    function openAdvanced () { return actions['open-advanced-now'](); }
+
     /** BEacon's own popup in place of the browser's confirm; resolves null when dismissed. */
     function ask (options) {
         return window.BEaconDialog.ask(options);
@@ -1331,6 +1333,11 @@
     }
 
     function saveHub () {
+        return ask({ title: 'Change the 5x1 Hub?', danger: true, cancel: 'Keep it', ok: 'Change it',
+            text: 'If this address is wrong, Jibo is cut off from 5x1 until it’s put back. Only do this if 5x1 asked you to.' })
+            .then(function (answer) { if (answer) { return saveHubNow(); } });
+    }
+    function saveHubNow () {
         var host = $('#server-host');
         var port = $('#server-port');
         return api('POST', '/api/server', {
@@ -1343,6 +1350,11 @@
     }
 
     function saveEndpoint () {
+        return ask({ title: 'Change the update server?', danger: true, cancel: 'Keep it', ok: 'Change it',
+            text: 'If this address is wrong, Jibo is cut off from 5x1 until it’s put back. Only do this if 5x1 asked you to.' })
+            .then(function (answer) { if (answer) { return saveEndpointNow(); } });
+    }
+    function saveEndpointNow () {
         var input = $('#server-endpoint');
         return api('POST', '/api/credentials', {
             endpoint: input ? input.value.trim() : 'http://joap.5x1.com:80'
@@ -1478,6 +1490,16 @@
         'refresh-reports': function () { return loaders.reports(); },
         'refresh-etc': loadEtc,
         'open-advanced': function () {
+            // Deliberately discouraging: these settings can cut Jibo off from 5x1 or stop him moving.
+            return ask({ title: 'These settings are for developers', danger: true, cancel: 'Take me back', ok: 'Open Advanced',
+                text: 'Most people never need anything here. Changing these can stop Jibo from understanding you, updating or moving, and 5x1 may not be able to fix it without a USB repair.',
+                check: 'I understand I might break Jibo' }).then(function (answer) {
+                if (!answer) { return; }
+                if (!answer.checked) { toast('Tick “I understand I might break Jibo” to open Advanced.', 'error'); return; }
+                return openAdvanced();
+            });
+        },
+        'open-advanced-now': function () {
             $('#advanced').hidden = false;
             return Promise.all([
                 loadServer(),

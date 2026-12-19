@@ -1393,3 +1393,6 @@ html.has-dialog, html.has-dialog body { overflow: hidden; }
 .full-page-body > .hint:first-child { padding-top: 0; }
 .icon-back { --icon-image: url("icons/material/arrow_back.svg"); }
 @media (max-width: 600px) { .full-page-body { padding: 20px 16px calc(32px + env(safe-area-inset-bottom, 0px)); } }
+
+.advanced-warning { margin: 0 0 16px; padding: 10px 12px; border-radius: 8px; font-size: 14px; line-height: 1.45; color: #8a1c1c; background: #fdecec; border: 1px solid #f2a8a8; }
+:root[data-appearance="dark"] .advanced-warning { color: #ffb4b4; background: #3a1616; border-color: #8a3030; }
