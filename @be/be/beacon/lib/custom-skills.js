@@ -119,12 +119,14 @@ function create(options) {
             downloading = false; Object.assign(progressState, { state: 'failed', error: err.message }); throw err;
         });
     }
-    function remove(id) { return mutate(() => {
+    function remove(id, withData) { return mutate(() => {
         const state = read(), item = state.skills.filter(s => s.id === id)[0];
         if (!item) { throw packages.fail('Skill not found'); }
         if (!opts.onChange) { require('../../skill-registry').removeCustom(item.packageName); }
         if (!opts.onChange) { require('../../background-skills').stop(item.packageName); }
-        state.skills = state.skills.filter(s => s.id !== id); save(state);
+        state.skills = state.skills.filter(s => s.id !== id); save(state); cleanup();
+        // Its own Knowledge section (settings, saves, keys); the name is validated as @be/<name> at install.
+        if (withData) { removeTree(path.join(opts.kbRoot || path.dirname(paths.dataDir()), item.packageName.slice(4))); }
         if (opts.onChange) { opts.onChange(); } else { require('./menu-layout').sync(); }
         return inventory();
     }); }

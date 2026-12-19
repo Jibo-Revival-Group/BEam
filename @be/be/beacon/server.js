@@ -229,7 +229,7 @@ const routes = {
     'DELETE /api/skills/settings/file': guard((req, res, query) => {
         u.sendJson(res, 200, { values: skillSettings.clearFile(settingsSkill(query.id), query.setting) });
     }),
-    'DELETE /api/skills': guard((req, res, query) => { return customSkills.remove(query.id).then(data => u.sendJson(res, 200, data)); }),
+    'DELETE /api/skills': guard((req, res, query) => { return customSkills.remove(query.id, query.data === '1').then(data => u.sendJson(res, 200, data)); }),
     'GET /api/skills/asset': guard((req, res, query) => { u.serveFile(req, res, customSkills.asset(query.id, query.name), { contentType: 'image/png' }); }),
     'GET /api/menu': guard((req, res) => { u.sendJson(res, 200, menuLayout.inventory()); }),
     'POST /api/menu': guard((req, res) => { return u.readJson(req, 128 * 1024).then(body => u.sendJson(res, 200, menuLayout.save(body.tree))); }),

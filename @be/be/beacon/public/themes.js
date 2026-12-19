@@ -471,7 +471,8 @@
                 var remove = existing && !different;
                 function removeExisting() {
                     if (!confirm('Remove ' + existing.manifest.name + '?')) { return; }
-                    return action('DELETE', '/api/' + KIND[category] + '?id=' + encodeURIComponent(existing.id));
+                    var data = category === 'skill' && confirm('Also delete ' + existing.manifest.name + '\'s settings and saved data? Choose Cancel to keep them in case you install it again.');
+                    return action('DELETE', '/api/' + KIND[category] + '?id=' + encodeURIComponent(existing.id) + (data ? '&data=1' : ''));
                 }
                 var install = button(actions, remove ? 'Remove' : existing ? 'Update' : 'Install', function () {
                     if (remove) { return removeExisting(); }
