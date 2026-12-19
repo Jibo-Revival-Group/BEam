@@ -22,12 +22,14 @@ function attach (snapshot) {
     let local = false;
     return Promise.resolve().then(function () {
         local = localFirst.enabled();
-        return calendars.callCloud('GetNewsTopics', local ? { localFirst: true } : {}, calendars.robotIdFrom(snapshot));
+        const asked = calendars.callCloud('GetNewsTopics', local ? { localFirst: true } : {}, calendars.robotIdFrom(snapshot), calendars.READ_TIMEOUT);
+        // Local-first: who turned which topic off is kept here, so a down cloud only hides the topic list.
+        return local ? asked.catch(function () { return { topics: null }; }) : asked;
     }).then(function (result) {
         const byId = {};
         // Local-first: the cloud only lists the topics; who turned which off is kept here.
         ((local ? localFirst.read().newsTopics : result.people) || []).forEach(function (item) { byId[String(item.memberId)] = item.disabledTopics || []; });
-        snapshot.newsTopics = result.topics || [];
+        snapshot.newsTopics = result.topics === null ? null : (result.topics || []);
         (snapshot.members || []).forEach(function (member) {
             if (!member.isJibo) { member.disabledNewsTopics = byId[String(member.id)] || []; }
         });

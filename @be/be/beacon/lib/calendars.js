@@ -19,6 +19,8 @@ const localFirst = require('./local-first');
 const TARGET_PREFIX = 'Loop_20160324';
 const MAX_RESPONSE = 256 * 1024;
 const REQUEST_TIMEOUT = 20000;
+// People page reads (topic list, 'address lookup on?'): a down cloud must not hold the page (it looked like an empty Loop).
+const READ_TIMEOUT = 4000;
 
 function fail (message, status) {
     const err = new Error(message);
@@ -87,7 +89,7 @@ function signedHeaders (method, host, target, body, creds) {
     return headers;
 }
 
-function callCloud (operation, body, robotId) {
+function callCloud (operation, body, robotId, timeout) {
     const creds = readCredentials();
     const rawEndpoint = String(creds.endpoint).trim();
     const withScheme = rawEndpoint.indexOf('://') === -1 ? ('https://' + rawEndpoint) : rawEndpoint;
@@ -141,7 +143,7 @@ function callCloud (operation, body, robotId) {
                 resolve(parsedBody || {});
             });
         });
-        req.setTimeout(REQUEST_TIMEOUT, function () {
+        req.setTimeout(timeout || REQUEST_TIMEOUT, function () {
             req.destroy();
             reject(fail('The cloud calendar request timed out.', 504));
         });
@@ -271,6 +273,7 @@ function testFeed (memberId, icalUrl) {
 }
 
 module.exports = {
+    READ_TIMEOUT: READ_TIMEOUT,
     callCloud: callCloud,
     robotIdFrom: robotIdFrom,
     homeTimeZone: homeTimeZone,
