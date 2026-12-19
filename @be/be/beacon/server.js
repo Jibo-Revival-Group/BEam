@@ -257,7 +257,9 @@ const routes = {
     'GET /api/store/banner': guard((req, res, query) => {
         return themes.banner(query.id).then(file => {
             if (!file) { u.sendJson(res, 404, { error: 'No banner is available' }); return; }
-            u.serveFile(req, res, file, { contentType: 'image/png' });
+            // The page asks with the listing's release in the URL, so the browser can keep it: the Store opens without re-downloading banners.
+            res.setHeader('Cache-Control', 'private, max-age=604800');
+            u.serveFile(req, res, file, { contentType: /\.jpg$/.test(file) ? 'image/jpeg' : 'image/png', noCache: false });
         });
     }),
     'POST /api/store/refresh': guard((req, res) => {

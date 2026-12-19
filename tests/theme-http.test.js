@@ -69,6 +69,7 @@ async function run() {
         assert.strictEqual(sources.status, 200); const entry = sources.data.entries[0];
         const banner = await request(server, 'GET', '/api/store/banner?id=' + entry.id);
         assert.strictEqual(banner.status, 200); assert.deepStrictEqual(banner.data, fixture.png());
+        assert(/max-age=\d+/.test(banner.headers['cache-control']) && !/no-store/.test(banner.headers['cache-control']), 'the browser keeps banners between Store visits');
         const offline = themes.create({ root: path.join(temp, 'http'), runtime, version: () => '3.1.6', store: { banner() { throw new Error('Offline'); } } });
         assert.deepStrictEqual(fs.readFileSync(await offline.banner(entry.id)), fixture.png(), 'Banners survive restart and work offline');
         assert.strictEqual((await request(server, 'GET', '/api/store/banner?id=missing')).status, 404);
