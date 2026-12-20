@@ -102,5 +102,20 @@ const text = () => views.currentView.components.text;
     assert.strictEqual(await p, null);
     await new Promise((r) => setTimeout(r, 5));               // re-armed in changeView's ready callback
     assert.strictEqual(rearmed, 1);
-    console.log('PASS keyboard: keys, prompt/placeholder/prefill, Done, min/max, swipe-down and outside close -> null, eye re-armed');
+    // OOBE's SDK 9: views has SWIPE (no GESTURE), and a Label's PIXI text keeps its own copy of the style.
+    delete global.be;
+    views.stack = [{ id: 'under' }];
+    const gesture = views.GESTURE;
+    delete views.GESTURE;
+    views.SWIPE = 'swipeDown';
+    p = kb.open({ min: 1 });
+    v = views.currentView;
+    text().textDisplay = { style: {} };
+    press('key0_0');
+    assert.strictEqual(text().textDisplay.style.fill, '#ffffff', 'typed text is white on SDK 9 too');
+    await new Promise((r) => setTimeout(r, 5));
+    v.actions.filter((a) => a.gesture === 'swipeDown')[0].callback();
+    assert.strictEqual(await p, null, 'swipe down cancels on SDK 9 too');
+    views.GESTURE = gesture;
+    console.log('PASS keyboard: keys, prompt/placeholder/prefill, Done, min/max, swipe-down and outside close -> null, eye re-armed, OOBE SDK 9');
 })().catch((err) => { console.error(err); process.exit(1); });

@@ -130,7 +130,8 @@ function open(options) {
         const c = view && view.getComponentById(id);
         if (!c) return;
         if (c.text !== text) c.text = text;
-        if (color !== undefined && c.style) c.style.fill = hex(color);
+        // OOBE's SDK 9 Label keeps its own copy of the style on textDisplay.
+        if (color !== undefined) [c.style, c.textDisplay && c.textDisplay.style].forEach((style) => { if (style) style.fill = hex(color); });
     }
     function refresh() {
         LETTERS.forEach((letters, r) => letters.split('').forEach((l, c) => setText('key' + r + '_' + c + 'Text', keyText(state, r, c))));
@@ -166,7 +167,7 @@ function open(options) {
     // Closed from outside (the skill closed, "Hey Jibo, stop"): resolve rather than hang.
     view.on(views.CLOSED, () => { closing = true; finish(); });
     views.changeView({ addView: view }, () => {
-        view.addAction(views.ActionData.CALLBACK, { callback: () => close(null) }, true, false, views.GESTURE.SWIPE_DOWN);
+        view.addAction(views.ActionData.CALLBACK, { callback: () => close(null) }, true, false, views.GESTURE ? views.GESTURE.SWIPE_DOWN : views.SWIPE); // OOBE's SDK 9 has only SWIPE
     }, () => { closing = true; finish(); });
     return done;
 }
