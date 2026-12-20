@@ -299,6 +299,10 @@ class Be {
             jibo.media.getUserMedia = constraints => require('./user-media')(jibo, window, constraints);
             jibo.media.getCameraStream = onData => require('./user-media').getCameraStream(jibo, onData);
             jibo.media.takePhoto = require('./user-media').takePhoto(jibo, jibo.media.takePhoto.bind(jibo.media));
+            const faceZoom = require('./face-zoom');
+            if (jibo.lps && jibo.lps.identity) {
+                jibo.lps.identity.dataConverter.secondOpinion = faceZoom(faceZoom.robotDeps(jibo), this.log);
+            }
             window.Module = null;
             this.log.debug('loading log config');
             log_1.loadLogConfig(err => {
