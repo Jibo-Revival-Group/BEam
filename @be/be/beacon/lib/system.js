@@ -155,11 +155,21 @@ function serverConfig () {
 }
 
 /** body: { hostname, port }. Applied by S64beacon-advanced on the next boot. */
+/** Jibo himself: pointing the hub at him cuts him off from 5x1 (nothing on Jibo answers as a hub). */
+function isOwnAddress (hostname) {
+    const name = String(hostname).toLowerCase().replace(/\.$/, '');
+    const me = os.hostname().toLowerCase();
+    if (name === 'localhost' || /^127\./.test(name) || name === '0.0.0.0' || name === me || name === me + '.local') { return true; }
+    const ifaces = os.networkInterfaces();
+    return Object.keys(ifaces).some((iface) => (ifaces[iface] || []).some((addr) => String(addr.address).toLowerCase() === name));
+}
+
 function setServer (body) {
-    if (!paths.onRobot()) throw fail('Changing the hub only works on the robot.', 503);
     const hostname = body && String(body.hostname || '').trim();
     const port = Number(body && body.port);
     if (!/^[A-Za-z0-9.-]{1,253}$/.test(hostname || '')) throw fail('Enter an IP address or host name.', 400);
+    if (isOwnAddress(hostname)) throw fail('That’s Jibo’s own address. Enter the address of the computer running your 5x1 Hub.', 400);
+    if (!paths.onRobot()) throw fail('Changing the hub only works on the robot.', 503);
     if (!port || port < 1 || port > 65535 || port !== Math.floor(port)) {
         throw fail('port must be an integer between 1 and 65535', 400);
     }
