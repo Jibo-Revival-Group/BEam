@@ -6,26 +6,14 @@ when a new published release or manifest version is available. Skills launch fro
 they have no theme Apply step. An open skill must be closed before removal.
 Updates take effect on the next launch after leaving that skill.
 
-Store's three-dot menu includes **Upload ZIP** (it installs a skill or theme based on the manifest's `type`) for local testing and
-**Edit Main Menu**. The editor is also available under **More → Main Menu**.
-Drag buttons to reorder; surrounding buttons slide into their new slots as you
-move, and the dragged button settles into place when released. Escape cancels a
-drag, and reduced-motion preferences disable sliding. Hover a skill over another for one second to create
-a folder. Double-click a folder to widen its button to the right and show its
-contents inside the same rounded container on a dark gray background. Neighboring
-buttons make room, and folder contents wrap onto additional rows when they do
-not fit across the editor.
-Drop on a folder's center to move inside; its left and
-right edges insert beside the folder. Empty folders are deleted. The Material
-folder icon in the top-right corner opens settings for its name, highlight/shadow colors, and
-stock icon or uploaded PNG (maximum 2 MB). Uploaded folder icons are scaled down
-to fit within 330 × 330 pixels, preserving aspect ratio and transparency. Smaller
-icons keep their size. Changes automatically save after five seconds without
-another edit, once any active drag or folder dialog finishes. **Save** writes
-immediately; failures keep edits available for retry. Jibo uses
-it the next time the main menu opens. **Discard changes** reloads the saved
-layout. Alt + arrow keys reorder a focused button within its current container;
-Enter or Space toggles a focused folder.
+Store's three-dot menu includes **Upload ZIP** (it installs a skill or theme based on the manifest's `type`) for local testing.
+
+The main menu is edited on Jibo himself: hold a button for half a second, then
+choose **About**, **Edit Menu** or (custom skills) **Remove**. See
+[main-menu.md](main-menu.md#editing-the-menu-on-jibo). **About** shows the Store
+developer, the manifest version and the package's README.
+
+BEacon's **More → Shortcuts** chooses the favorite skill for the pull-down shortcuts.
 
 ## Package format
 
@@ -305,8 +293,8 @@ files, checksum errors, and malformed icons/banners are rejected.
 
 Menu layouts store references to installed/built-in buttons, not executable
 actions. Folder names, colors, icons, duplicate IDs, nesting and counts are
-validated on save. Existing Fun stuff and Personal Report folders seed the
-first editor view. New installations are inserted ahead of existing root
+validated on save. Fun stuff is locked: a save that changes anything in it is
+refused. New installations are inserted ahead of existing root
 items; updates preserve placement, and removal prunes empty folders. Native
 MenuView renders all folders, keeping theme styles and either native or smooth
 scrolling. Each saved layout/folder has its own view ID to prevent the SDK from
@@ -323,16 +311,13 @@ reusing stale menu buttons.
 - `DELETE /api/skills?id=…` removes a custom skill.
 - `GET/POST /api/skill-offers` reads/sets `{ "enabled": true|false }`, the global switch for proactive offers.
 - `GET /api/skills/asset?id=…&name=icon.png` serves icons/banners.
-- `GET /api/menu` returns layout, available buttons and stock icons.
-- `POST /api/menu` accepts `{ "tree": […] }` and returns the saved layout.
+- `GET /api/menu` returns the layout, available buttons and the favorite skill.
+- `POST /api/menu/favorite` accepts `{ "id": … }` (or `null`) for the pull-down shortcut.
 - `GET /api/menu/icon?name=…` serves a validated stock/custom folder icon.
-- `PUT /api/menu/icon` accepts raw PNG bytes with both dimensions at most 330 pixels
-  and returns an icon identifier. The editor resizes larger images before upload.
 
 Run `node tests/custom-skills.test.js`, `node tests/custom-skills-http.test.js`,
 `node tests/custom-skills-node6.test.js`,
-`node tests/menu-runtime.test.js`, and `node tests/menu-editor-browser.test.js`
-(the browser test requires Playwright/Chromium). Also run the theme regression
+`node tests/menu-runtime.test.js`, and `node tests/menu-edit.test.js`. Also run the theme regression
 tests; the existing theme installer, shared MenuView styling, and store APIs
 are reused. Physical robot playback and touch testing remain necessary before
 release.

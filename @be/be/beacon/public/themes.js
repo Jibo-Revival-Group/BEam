@@ -215,7 +215,6 @@
         }
         $('#close-store-management').onclick = closeManagement;
         $('#upload-store-zip').onclick = function () { closeOptions(); $('#theme-file').click(); };
-        $('#edit-main-menu').onclick = function () { closeOptions(); window.location.hash = 'menu'; };
         function startStoreRefresh() {
             if (refreshTimer !== null) { return; }
             refreshTimer = window.setInterval(function () { return refreshStore(null, true).catch(reportError); }, 30 * 60 * 1000);

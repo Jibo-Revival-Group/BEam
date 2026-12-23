@@ -92,6 +92,19 @@ Reference as `"iconSrc": "resources/icons/<name>.png"` in the verbal JSON.
 
 After changing main-menu resources, rebuild/sync `@be/be/skills/main-menu` if your workflow bundles it (the verbal JSON is typically loaded at runtime).
 
+## Editing the menu on Jibo
+
+Hold a button for half a second: a bubble offers **About**, **Edit Menu** and, for custom skills, **Remove**. In edit mode:
+
+- Drag a button to move it. Hold it at a side edge, or swipe with a second finger, to change page.
+- Hold a skill over another for 3 seconds to make a folder, or over a folder to add it.
+- Tap a folder to open it. Drag a skill onto the back arrow to take it out; tap the title to rename the folder. An empty folder disappears.
+- The green tick or a swipe down finishes. Every change is saved as it happens.
+
+The code is beside `index.js`: `menu-touch.js` (hold, tips, Remove), `menu-about.js`, `menu-edit.js`, `menu-art.js` (drawing) and `menu-readme.js`. The flow's "Menu Tips" step runs it, which keeps the menu's 8 second timeout and listening off; it leaves by itself after 60 seconds without a touch.
+
+`beacon/lib/menu-layout.js` owns `/opt/jibo/Knowledge/beacon/menu/layout.json`. **Fun stuff is locked** there: it can move, but a save that changes its name, look or skills is refused. The first read after this update puts Fun stuff back as it shipped, once (`funReset`), and keeps the old file as `layout.before-reset.json`. Folders made on Jibo have `minis: true` (they show their skills in miniature) plus a stock icon and colours, so an older BEam still reads the file.
+
 ## Voice launch (parallel path)
 
 Menu taps are separate from **`launch.rule`** in each skill’s folder. Voice rules map phrases directly to `{skill='\@be/name'}`. You can launch a skill by voice without a menu button if the rule and registration are in place.

@@ -32,15 +32,15 @@ function request(server, method, url, body) { return new Promise((resolve, rejec
         assert.strictEqual((await request(server, 'GET', '/api/skills/asset?id=' + id + '&name=..%2Findex.js')).status, 400);
         assert.strictEqual((await request(server, 'GET', '/api/store/details?id=' + id)).data.manifest.name, 'HTTP Skill');
         const menu = (await request(server, 'GET', '/api/menu')).data; assert.strictEqual(menu.tree[0].id, '@be/http-test');
-        const icon = await request(server, 'PUT', '/api/menu/icon', fixture.png()); assert.strictEqual(icon.status, 200);
-        const folder = { type: 'folder', id: 'folder-http', name: 'Apps', colors: ['#123456', '#234567'], icon: icon.data.icon, children: [menu.tree.shift()] }; menu.tree.unshift(folder);
-        assert.strictEqual((await request(server, 'POST', '/api/menu', { tree: menu.tree })).status, 200);
-        assert.strictEqual((await request(server, 'POST', '/api/menu', { tree: menu.tree.concat(folder) })).status, 400);
+        // The menu is edited on Jibo: BEacon only reads it and sets the favorite.
+        for (const gone of [['POST', '/api/menu', { tree: menu.tree }], ['PUT', '/api/menu/icon', fixture.png()]]) { assert([404, 405].includes((await request(server, gone[0], gone[1], gone[2])).status), gone[1]); }
+        assert.strictEqual((await request(server, 'GET', '/api/menu/icon?name=resources/icons/fun-stuff.png')).status, 200);
+        assert.strictEqual((await request(server, 'POST', '/api/menu/favorite', { id: '@be/http-test' })).data.favorite, '@be/http-test');
         assert.strictEqual((await request(server, 'POST', '/api/skills/install', { entryId: entry.id, requestId: 'download' })).status, 200);
         assert.strictEqual((await request(server, 'GET', '/api/skills/progress?id=download')).data.state, 'complete');
         assert.strictEqual((await request(server, 'POST', '/api/skills/install', { entryId: entry.id, requestId: {} })).status, 400);
         assert.strictEqual((await request(server, 'DELETE', '/api/skills?id=' + id)).status, 200);
-        assert.strictEqual((await request(server, 'GET', '/api/menu')).data.tree.some(n => n.id === folder.id), false);
-        console.log('Custom skill HTTP install/upload/progress/details/assets/removal and menu save/icon validation passed');
+        assert.strictEqual((await request(server, 'GET', '/api/menu')).data.favorite, null);
+        console.log('Custom skill HTTP install/upload/progress/details/assets/removal and menu read/favorite passed, menu writes gone');
     } finally { await new Promise(resolve => server.close(resolve)); fs.rmSync(temp, { recursive: true, force: true }); }
 })().catch(err => { console.error(err); process.exitCode = 1; });

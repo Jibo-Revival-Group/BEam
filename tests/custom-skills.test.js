@@ -55,7 +55,9 @@ async function run() {
     const skill = {}; assert.strictEqual(layout.choose(skill, '__folder:folder-test'), '__menu'); assert.deepStrictEqual(skill._beamMenuStack, ['folder-test']);
     assert.strictEqual(layout.choose(skill, '__back'), '__menu'); assert.deepStrictEqual(skill._beamMenuStack, []);
     assert.strictEqual(layout.choose(skill, '@be/test-skill'), '@be/test-skill');
-    const uploaded = await layout.uploadIcon(fixture.png()); tree[0].icon = uploaded.icon; layout.save(tree); assert(fs.existsSync(layout.icon(uploaded.icon)));
+    // A folder icon uploaded with BEacon's old menu editor keeps working.
+    const uploaded = 'custom-' + 'a1'.repeat(12) + '.png'; fs.mkdirSync(path.join(root, 'menu/icons'), { recursive: true }); fs.writeFileSync(path.join(root, 'menu/icons', uploaded), fixture.png());
+    tree[0].icon = uploaded; layout.save(tree); assert(fs.existsSync(layout.icon(uploaded))); assert.strictEqual(layout.view(null).viewConfig.list[0].iconSrc, layout.icon(uploaded));
     assert.throws(() => layout.save(tree.concat([one])), /Duplicate/); assert.throws(() => layout.icon('../escape'), /Unknown/);
     assert.deepStrictEqual(menu.create({ root: path.join(root, 'menu'), skills: service }).inventory().tree, tree, 'Menu survives restart');
     assert.strictEqual(custom.create(options).inventory().skills[0].revision, old, 'Skills survive restart');

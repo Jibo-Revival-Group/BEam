@@ -294,7 +294,6 @@
         });
     }
 
-    var menuUI = window.BEaconMenuEditor.create({ api: api, toast: toast, reportError: reportError });
     var themeUI = window.BEaconThemes.create({ api: api, toast: toast, reportError: reportError, prompt: prompt2 });
 
     /* --------------------------------------------------------------- units */
@@ -339,7 +338,7 @@
     }
 
     function loadEtc () {
-        return Promise.all([loadCameraStreamSetting(), loadAutoUpdate(), loadJiboSync(), loadLanguage(), loadWakeTime(), loadSkillOffers(), loadAdvancedSecurity(), loadTailscale(), loadBeaconPassword(), loadBluetoothChime(), loadPlex(), window.BEaconAgent ? window.BEaconAgent.load() : Promise.resolve()]);
+        return Promise.all([loadCameraStreamSetting(), loadAutoUpdate(), loadJiboSync(), loadLanguage(), loadWakeTime(), loadFavorite(), loadSkillOffers(), loadAdvancedSecurity(), loadTailscale(), loadBeaconPassword(), loadBluetoothChime(), loadPlex(), window.BEaconAgent ? window.BEaconAgent.load() : Promise.resolve()]);
     }
 
     // Jibo's speech language: saved as soon as it is chosen; on failure the switch goes back.
@@ -352,6 +351,21 @@
     function loadLanguage () {
         return api('GET', '/api/language').then(function (data) { languageSaved = data.language; languageSwitch.set(languageSaved); });
     }
+
+    // Favorite skill (its own button in Jibo's pull-down shortcuts): saved as soon as it is chosen.
+    function renderFavorite (data) {
+        var select = $('#menu-favorite'); select.textContent = '';
+        [{ id: '', label: 'None' }].concat(data.skills.slice().sort(function (a, b) { return a.label.localeCompare(b.label); })).forEach(function (s) {
+            var option = el('option', null, s.label); option.value = s.id; select.appendChild(option);
+        });
+        select.value = data.favorite || '';
+    }
+    function loadFavorite () { return api('GET', '/api/menu').then(renderFavorite); }
+    $('#menu-favorite').onchange = function () {
+        api('POST', '/api/menu/favorite', { id: this.value || null }).then(function (data) {
+            renderFavorite(data); toast(data.favorite ? 'Favorite saved.' : 'Favorite cleared.', 'ok');
+        }).catch(function (err) { reportError(err); loadFavorite().catch(reportError); });
+    };
 
     // Skill suggestions (custom skills' proactive offers): saved as soon as it is chosen.
     var offersSwitch = window.BEaconAppearance.createSwitch($('#skill-offers-choices'), function (value) {
@@ -1416,7 +1430,6 @@
         },
     };
 
-    panelMeta.menu = { title: 'Main Menu', actions: [] };
     var loaders = {
         status: loadStatus,
         screen: loadScreen,
@@ -1424,7 +1437,6 @@
         people: loadPeople,
         reports: function () { return Promise.all([loadPeople(), loadUnits()]); },
         store: themeUI.loadStore,
-        menu: menuUI.load,
         etc: loadEtc
     };
 

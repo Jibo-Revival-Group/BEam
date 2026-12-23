@@ -4,8 +4,8 @@ var assert = require('assert');
 var http = require('http');
 var server = require('../@be/be/beacon/server').create();
 server.listen(0, '127.0.0.1', function () {
-    var req = http.request({ host: '127.0.0.1', port: server.address().port, path: '/api/menu/icon', method: 'PUT',
-        headers: { 'Content-Type': 'image/png' } }, function (res) {
+    var req = http.request({ host: '127.0.0.1', port: server.address().port, path: '/api/people/photo', method: 'PUT',
+        headers: { 'Content-Type': 'image/jpeg' } }, function (res) {
         var body = ''; res.on('data', function (c) { body += c; });
         res.on('end', function () {
             assert.strictEqual(res.statusCode, 413);
