@@ -1,5 +1,5 @@
 'use strict';
-const assert = require('assert'), fs = require('fs'), path = require('path'), os = require('os');
+const assert = require('assert'), fs = require('fs'), path = require('path'), os = require('os'), Module = require('module');
 const menu = require('../@be/be/beacon/lib/menu-layout');
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'menu-runtime-'));
 const layout = menu.create({ root, skills: { inventory: () => ({ skills: [] }) } });
@@ -11,12 +11,18 @@ const listeners = [], views = { currentView: null, events: { view: { on: f => li
 global.PIXI = { Rectangle: function () {}, Sprite: { fromImage: src => ({ src, scale: { set(s) { this.s = s; } }, handlers: {}, on(e, f) { this.handlers[e] = f; } }) } };
 function show(config, state) {
     const stage = [], actions = [];
-    views.currentView = { id: config.viewConfig.id, state: state || "opened", stage: { children: stage, addChild: c => stage.push(c) }, actionHandler: a => actions.push(a) };
+    views.currentView = { id: config.viewConfig.id, state: state || "opened", stage: { children: stage, addChild: c => stage.push(c) }, once() {}, _list: null, actionHandler: a => actions.push(a) };
     listeners.slice().forEach(f => f());
     return { stage, actions };
 }
+// The menu's own files run as shipped, with jibo stubbed.
+global.window = { addEventListener() {}, removeEventListener() {} };
+const load = Module._load; let touch;
+Module._load = function (name) { return name === 'jibo' ? { face: { views } } : load.apply(this, arguments); };
+try { touch = require('../@be/be/skills/main-menu/menu-touch'); } finally { Module._load = load; }
 new Function('require', 'module', 'exports', flowText)(name => {
     if (name === 'jibo') { return { face: { views } }; }
+    if (name === './menu-touch') { return touch; }
     assert.strictEqual(name, '../../beacon/lib/menu-layout'); return layout;
 }, flowModule, flowModule.exports);
 const skill = {}, blackboard = { skill, log: { debug() {}, warn() {} } }, flow = flowModule.exports(blackboard);
@@ -36,6 +42,10 @@ try {
     assert.strictEqual(listeners.length, 0, 'listener removed once attached');
     assert(folder.viewConfig.list.some(b => b.id === 'dance')); assert.strictEqual(selected('dance'), 'dance');
     assert.strictEqual(selected('__back'), '__menu'); let back; node.options.getConfig(c => { back = c; }); assert.strictEqual(back.viewConfig.id, initial.viewConfig.id);
+    // Holding a tile leaves the menu step for the tips step, which goes back to the menu or closes.
+    assert.strictEqual(selected('__tips:clock'), '__tips'); assert.strictEqual(skill._beamHeld, 'clock');
+    const tips = flow[node.transitions.find(t => t.value === '__tips').to](); assert(tips.transitions.some(t => t.value === '__menu' && t.to === mainId)); assert(tips.transitions.every(t => flow[t.to]));
+    tips.options.onStop(); // closing before it started is safe
     assert(node.transitions.some(t => t.value === '__menu' && t.to === mainId)); assert(node.exceptions.some(t => t.value === '__menu' && t.to === mainId));
     selected('__folder:folder-fun'); assert.strictEqual(node.options.onMenuClosed(false, null, () => {}, '~InteractionError.MenuClosed'), '__menu'); assert.strictEqual(skill._beamMenuStack.length, 0);
     const tree = layout.inventory().tree; tree.reverse(); layout.save(tree); let edited; node.options.getConfig(c => { edited = c; }); assert.notStrictEqual(edited.viewConfig.id, initial.viewConfig.id, 'SDK must refresh changed layouts');

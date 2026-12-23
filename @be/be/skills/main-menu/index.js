@@ -1,26 +1,5 @@
 (function(f){if(typeof exports==="object"&&typeof module!=="undefined"){module.exports=f()}else if(typeof define==="function"&&define.amd){define([],f)}else{var g;if(typeof window!=="undefined"){g=window}else if(typeof global!=="undefined"){g=global}else if(typeof self!=="undefined"){g=self}else{g=this}g.bemainMenu = f()}})(function(){var define,module,exports;return (function e(t,n,r){function s(o,u){if(!n[o]){if(!t[o]){var a=typeof require=="function"&&require;if(!u&&a)return a(o,!0);if(i)return i(o,!0);var f=new Error("Cannot find module '"+o+"'");throw f.code="MODULE_NOT_FOUND",f}var l=n[o]={exports:{}};t[o][0].call(l.exports,function(e){var n=t[o][1][e];return s(n?n:e)},l,l.exports,e,t,n,r)}return n[o].exports}var i=typeof require=="function"&&require;for(var o=0;o<r.length;o++)s(r[o]);return s})({1:[function(require,module,exports){
 'use strict';
-// Folder back: a small arrow at the top left, drawn on the menu's stage after the list so
-// custom skill icons never cover it. A tap sends the loadMenu '__back' a menu button would.
-function addBackIcon(viewId, src) {
-    const views = require('jibo').face.views, PIXI = global.PIXI;
-    const stop = () => { clearTimeout(timer); views.events.view.removeListener(attach); };
-    const attach = () => {
-        // Wait for 'opened': before that the list isn't on the stage yet and would cover the icon.
-        const view = views.currentView;
-        if (!view || view.id !== viewId || !view.stage || view.state !== 'opened') { return; }
-        stop();
-        // back.png is 300 px with padding; at 0.45 the arrow matches the title's letters (centred on y 117)
-        const icon = PIXI.Sprite.fromImage(src);
-        icon.scale.set(0.45); icon.x = 24; icon.y = 50;
-        icon.interactive = true; icon.hitArea = new PIXI.Rectangle(-50, -50, 400, 400);
-        const press = () => view.actionHandler({ type: 'utterance', data: { utterance: { intent: 'loadMenu', entities: { destination: '__back' } } } });
-        icon.on('click', press); icon.on('tap', press);
-        view.stage.addChild(icon);
-    };
-    const timer = setTimeout(stop, 10000); // menu never showed: don't leave the listener behind
-    views.events.view.on(attach); attach();
-}
 module.exports = function (blackboard, notepad, result, emitter) {
     return {
         'meta': {
@@ -51,6 +30,7 @@ module.exports = function (blackboard, notepad, result, emitter) {
                 'name': 'Main Menu',
                 'transitions': [
                     { 'frm': 'b32b43a7-5ff2-44c8-a7b3-f7691433934b', 'to': 'b32b43a7-5ff2-44c8-a7b3-f7691433934b', 'value': '__menu' },
+                    { 'frm': 'b32b43a7-5ff2-44c8-a7b3-f7691433934b', 'to': 'e6c1f0a2-3b7d-4c55-9f0e-7d2a5b8c4e19', 'value': '__tips' },
                     {
                         'frm': 'b32b43a7-5ff2-44c8-a7b3-f7691433934b',
                         'to': '9b202569-67ce-421f-b9ab-1c601f045f55',
@@ -84,10 +64,11 @@ module.exports = function (blackboard, notepad, result, emitter) {
                 'options': {
                     'getConfig': loadCallback => {
                         const layout = require('../../beacon/lib/menu-layout');
-                        const stack = blackboard.skill._beamMenuStack || [];
+                        const skill = blackboard.skill, stack = skill._beamMenuStack = (skill._beamMenuStack || []).filter(layout.has);
                         const config = layout.view(stack[stack.length - 1] || null);
+                        config.viewConfig.pageIndex = skill._beamMenuPage || 0; skill._beamMenuPage = 0; // where editing left off
                         loadCallback(config);
-                        if (stack.length) { addBackIcon(config.viewConfig.id, layout.icon('resources/icons/back.png')); }
+                        require('./menu-touch').show(config.viewConfig.id, stack.length ? layout.icon('resources/icons/back.png') : null);
                     },
                     'onMenuClosed': (wasTimeout, menu, overrideMenuTransition, exception) => {
                         overrideMenuTransition('remain');
@@ -106,6 +87,7 @@ module.exports = function (blackboard, notepad, result, emitter) {
                                 data: {}
                             }, button); }
                             blackboard.log.debug('Menu item was chosen with destination: ', result.entities.destination);
+                            if (result.entities.destination.indexOf('__tips:') === 0) { blackboard.skill._beamHeld = result.entities.destination.slice(7); return '__tips'; }
                             return require('../../beacon/lib/menu-layout').choose(blackboard.skill, result.entities.destination);
                         } else {
                             blackboard.log.warn('onItemChosen supplied an undefined menu parameter');
@@ -114,6 +96,24 @@ module.exports = function (blackboard, notepad, result, emitter) {
                     },
                     'onPositionalSelect': (commandAsr, intendedIndex, menu) => {
                     }
+                }
+            };
+        },
+        // A tile was held: tips, About, Remove and edit mode, over the menu that is still on screen.
+        'e6c1f0a2-3b7d-4c55-9f0e-7d2a5b8c4e19': function () {
+            let session = null;
+            return {
+                'id': 'e6c1f0a2-3b7d-4c55-9f0e-7d2a5b8c4e19',
+                'name': 'Menu Tips',
+                'transitions': [
+                    { 'frm': 'e6c1f0a2-3b7d-4c55-9f0e-7d2a5b8c4e19', 'to': 'b32b43a7-5ff2-44c8-a7b3-f7691433934b', 'value': '__menu' },
+                    { 'frm': 'e6c1f0a2-3b7d-4c55-9f0e-7d2a5b8c4e19', 'to': '4922ff2c-16e8-4923-9ede-d6b51afa93af', 'value': '' }
+                ],
+                'exceptions': [],
+                'class': 'Flow.Eval-Async',
+                'options': {
+                    'exec': done => { const Session = require('./menu-touch').Session; session = new Session(blackboard.skill, blackboard.skill._beamHeld, done); },
+                    'onStop': () => { if (session) { session.stop(); } }
                 }
             };
         },
