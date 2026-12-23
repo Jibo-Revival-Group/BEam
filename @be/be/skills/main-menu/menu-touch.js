@@ -5,7 +5,7 @@ const jibo = require('jibo');
 const art = require('./menu-art');
 
 const layout = () => require('../../beacon/lib/menu-layout');
-const HOLD = 500, SLOP = 25, IDLE = 60000, DIM = 0.18;
+const HOLD = 500, SLOP = 25, ROLL = 45, IDLE = 60000, DIM = 0.18;
 const BUBBLE = { w: 392, row: 104, pad: 12, r: 48, tail: 24 };
 
 // Jibo's panel feeds two X pointer drivers: one puts the pointer under the finger, the other (a touchpad driver, turned a
@@ -58,7 +58,9 @@ function tileAt(view, x, y) {
     return view._list.componentList.findIndex(b => x >= b.display.x && x < b.display.x + size.width && y >= b.display.y && y < b.display.y + size.height);
 }
 // Every menu the flow shows: folder arrow, miniature folders, and hold for tips.
-function show(viewId, backSrc) { whenOpen(viewId, view => {
+function show(viewId, backSrc) {
+    jibo.face.views.disableMovement = true; // before the menu opens, however it was opened, so he never follows people under a finger
+    whenOpen(viewId, view => {
     if (backSrc) { addBackIcon(view, backSrc); }
     if (view._beamHold) { return; }
     let timer = null, start = null;
@@ -75,10 +77,11 @@ function show(viewId, backSrc) { whenOpen(viewId, view => {
             view.lockInput(true); // letting go must not open the skill
             view._beamDropped = setTimeout(() => { if (view.state === 'opened') { view.lockInput(false); } }, 2000); // the menu was busy and dropped it
         }, HOLD);
-    }, (x, y) => { if (timer && (Math.abs(x - start.x) > SLOP || Math.abs(y - start.y) > SLOP)) { cancel(); } }, cancel);
+    }, (x, y) => { if (timer && (Math.abs(x - start.x) > ROLL || Math.abs(y - start.y) > ROLL)) { cancel(); } }, cancel);
     const gone = () => { cancel(); off(); };
     view.once('closed', gone); view.once('destroyed', gone);
-}); }
+    });
+}
 
 function tail(ctx, x, y, dir) { ctx.beginPath(); ctx.moveTo(x, y - BUBBLE.tail); ctx.lineTo(x - dir * BUBBLE.tail, y); ctx.lineTo(x, y + BUBBLE.tail); ctx.closePath(); ctx.fill(); }
 
@@ -141,7 +144,6 @@ class Session {
         const view = this.view = jibo.face.views.currentView, index = view && view._list ? view._list.componentList.findIndex(b => b.id === tileId) : -1;
         if (index < 0) { done('__menu'); return; }
         clearTimeout(view._beamDropped); view.lockInput(true);
-        jibo.face.views.disableMovement = true; // hold still while he's being touched
         const safely = work => { try { work(); } catch (err) { skill.log.error('menu touch', err); this.finish('__menu'); } };
         const touch = name => (x, y) => { this.last = Date.now(); if (this.mode) { safely(() => this.mode[name](x, y)); } };
         this.unlisten = listen(touch('down'), touch('move'), touch('up'));
@@ -183,7 +185,6 @@ class Session {
     finish(transition) {
         if (this.over) { return; } const view = this.stop();
         setTimeout(() => { if (view && view.state === 'opened') { view.lockInput(false); } }, 50); // not before this touch is over, or it presses the tile under it
-        if (transition) { jibo.face.views.disableMovement = false; } // closing the menu resets it by itself
         this.done(transition);
     }
     // Also called when the skill closes under it ("Hey Jibo", another skill). Returns the menu on screen.
