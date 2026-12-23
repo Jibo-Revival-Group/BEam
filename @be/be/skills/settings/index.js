@@ -1994,7 +1994,7 @@ class WiFi {
             try { keyboard = require(require('path').join(__dirname, '../../keyboard')); }
             catch (err) { this.log.error('Wi-Fi keyboard unavailable', err); this._showInstructions(); return; }
             // 8-63 characters: WPA passphrase length.
-            keyboard.open({ prompt: 'Password for ' + net.ssid, placeholder: 'Password', min: 8, max: 63 }).then((password) => {
+            keyboard.open({ prompt: 'Password for ' + net.ssid, placeholder: 'Password', min: 8, max: 63, words: false }).then((password) => {
                 const view = jibo.face.views.currentView;
                 if (password !== null) join(password);
                 else if (view && view.id === 'wifiNewList') this._bindNetworkList(view, networks);

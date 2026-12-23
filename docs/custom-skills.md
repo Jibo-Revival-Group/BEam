@@ -268,7 +268,13 @@ if (global.be && be.keyboard) {   // older BEam has no keyboard
 
 Options, all optional: `prompt` (text above the field), `placeholder` (grey, shown
 while the field is empty), `text` (already typed), `min`/`max` (length limits;
-Done is disabled below `min`, `max` defaults to 63).
+Done is disabled below `min`, `max` defaults to 63); `words` (on by default).
+
+People can slide across the letters to swipe a word, and three suggested words show
+above the field in place of the prompt. Suggestions are English, work offline, and
+nothing typed is kept. Pass `words: false` for passwords, keys and links to turn both
+off. While `words` is on, a swipe down closes the keyboard only when it starts off the
+letters.
 
 ## Persistence and failures
 

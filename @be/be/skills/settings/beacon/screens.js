@@ -113,7 +113,7 @@ module.exports = app => {
             }
             const check = typed => app.save(() => password.verify(typed, password.JIBO).then(() => true, err => { if (err.status === 401 || err.status === 429) { return false; } throw err; }), ok => { if (ok) { app.stack = []; app.go('home'); } else { app.swap('unlock', true); } });
             // A password made on the web page can have letters, so it needs the keyboard.
-            if (!password.isPin()) { return p.ask(wrong ? 'jibo' : 'privacy', { icon: 'lock' }, back, wrong ? 'Not that one' : 'BEacon is locked', 'Type the password you use for BEacon on your phone.', [{ label: 'Type it', tap: () => app.type({ prompt: 'BEacon password', min: 1, max: 128 }, check) }]); }
+            if (!password.isPin()) { return p.ask(wrong ? 'jibo' : 'privacy', { icon: 'lock' }, back, wrong ? 'Not that one' : 'BEacon is locked', 'Type the password you use for BEacon on your phone.', [{ label: 'Type it', tap: () => app.type({ prompt: 'BEacon password', min: 1, max: 128, words: false }, check) }]); }
             return numbers(wrong ? 'jibo' : 'privacy', { icon: 'lock', label: wrong ? 'Not that one' : 'Your PIN', sub: wrong ? plural(password.triesLeft(password.JIBO), 'try', 'tries') + ' left' : '' }, check);
         },
         newPin: first => numbers('privacy', { icon: 'key', label: first ? 'Same PIN again' : 'Pick six numbers' }, pin => {

@@ -8,12 +8,14 @@ const EventEmitter = require('events');
 const views = { ActionData: { CALLBACK: 'callback' }, GESTURE: { SWIPE_DOWN: 'swipeDown' }, LOADED: 'loaded', CLOSED: 'closed',
     stack: [{ id: 'under' }] };
 function graphics() { return new Proxy({}, { get: (t, k, g) => () => g }); }  // every Graphics call is chainable
+const handlers = {};
+global.window = { addEventListener: (n, f) => { handlers[n] = f; }, removeEventListener: (n) => { delete handlers[n]; } };
 global.PIXI = { Graphics: graphics, Sprite: { fromImage: () => ({}) } };
 views.createView = (type, config) => {
     const view = new EventEmitter();
     view.id = config.viewConfig.id;
     view.config = config;
-    view.stage = { addChildAt() {} };
+    view.stage = { addChildAt() {}, addChild() {} };
     view.actions = [];
     view.components = {};
     config.componentConfigs.forEach((c) => {
@@ -52,7 +54,8 @@ key('clear');
 assert.strictEqual(s.text, '');
 assert.strictEqual(kb.press({ text: 'abc' }, 'x', 3).text, 'abc', 'max option');
 
-const press = (id) => views.currentView.components[id].config.action.data.callback();
+const release = (id) => views.currentView.components[id].config.action.data.callback();
+const press = (id) => { if (handlers.mousedown) { handlers.mousedown({ clientX: 0, clientY: 0 }); handlers.mouseup({ clientX: 0, clientY: 0 }); } release(id); };
 const text = () => views.currentView.components.text;
 
 (async () => {
@@ -73,6 +76,35 @@ const text = () => views.currentView.components.text;
     press('keyGo');
     assert.strictEqual(await p, 'c');
     assert.strictEqual(views.currentView.id, 'under', 'the view underneath is current again');
+
+    // Swipe typing and suggested words. The finger's route goes past each letter's key, a little off centre.
+    const rows = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'], start = [82, 144, 268];
+    const at = (l, i) => { const r = rows.findIndex(x => x.indexOf(l) >= 0); return { x: start[r] + rows[r].indexOf(l) * 124 + (i % 2 ? 18 : -18), y: [288, 396, 504][r] + (i % 3 ? 14 : -14) }; };
+    const fire = (n, q) => handlers[n]({ clientX: q.x, clientY: q.y });
+    const slide = (word) => {
+        const stops = word.split('').map(at); fire('mousedown', stops[0]);
+        stops.slice(1).forEach((b, i) => { const a = stops[i]; for (let k = 1; k <= 8; k++) fire('mousemove', { x: a.x + (b.x - a.x) * k / 8, y: a.y + (b.y - a.y) * k / 8 }); });
+        fire('mouseup', stops[stops.length - 1]);
+    };
+    const word = (i) => views.currentView.components['word' + i + 'Text'].text;
+    p = kb.open({ prompt: 'Search', max: 20 }); v = views.currentView; await new Promise((r) => setTimeout(r, 5));
+    let right = 0; const tries = ['hello', 'music', 'weather', 'jibo', 'dance', 'birthday', 'thanks', 'dont', 'kitchen', 'question'];
+    tries.forEach((w) => { slide(w); if (text().text.toLowerCase().replace("'", '') === w) right++; press('keyBack'); assert.strictEqual(text().text, '', 'backspace undoes a swipe'); });
+    press('key0_0'); assert.strictEqual(text().text, 'q', 'no space left behind'); press('clear');
+    assert.ok(right >= 9, 'swipes read right: ' + right);
+    press('keyShift'); slide('hello'); assert.strictEqual(text().text, 'Hello');
+    release('key0_0'); assert.strictEqual(text().text, 'Hello', 'the end of a swipe is not a tap');
+    v.actions[0].callback(); assert.strictEqual(views.currentView, v, 'nor a swipe down');
+    slide('music'); assert.strictEqual(text().text, 'Hello music', 'a space between words');
+    slide('birthday'); assert.strictEqual(text().text, 'Hello music birthday'); slide('music'); assert.strictEqual(text().text, 'Hello music birthday', 'max');
+    press('clear'); fire('mousedown', at('h', 0)); fire('mouseup', at('h', 0)); press('clear'); assert.strictEqual(v.components.prompt.text, 'Search', 'prompt while there are no words');
+    press('key0_4'); press('key1_5'); press('key1_0'); press('key2_5');                     // than
+    assert.strictEqual(v.components.prompt.text, ''); assert.strictEqual(word(0), 'thank');
+    press('word0'); assert.strictEqual(text().text, 'thank'); assert.strictEqual(word(0), 'you', 'then what may come next');
+    press('word0'); assert.strictEqual(text().text, 'thank you'); press('key1_0'); assert.strictEqual(text().text, 'thank you a', 'a space before the next word');
+    press('keyGo'); assert.strictEqual(await p, 'thank you a'); assert.deepStrictEqual(Object.keys(handlers), [], 'stops listening');
+    p = kb.open({ words: false }); assert.ok(!views.currentView.components.word0 && !handlers.mousedown, 'off for passwords');
+    press('key0_4'); press('keyGo'); assert.strictEqual(await p, 't');
 
     // No prompt; min length keeps Done disabled; swipe down -> null.
     p = kb.open({ min: 8 });
