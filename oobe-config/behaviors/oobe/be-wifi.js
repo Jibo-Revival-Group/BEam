@@ -82,7 +82,7 @@ function pick(callback, log, deps) {
         const typed = (ssid, password, networks) => {
             // Typed networks may be open (empty password); a WPA password is 8-63 characters.
             if (password === null) show(networks);
-            else if (password.length && password.length < 8) keyboard.open({ prompt: 'Password for ' + ssid, placeholder: 'Password', text: password, max: 63 })
+            else if (password.length && password.length < 8) keyboard.open({ prompt: 'Password for ' + ssid, placeholder: 'Password', text: password, max: 63, words: false })
                 .then((again) => typed(ssid, again, networks));
             else done(ssid, password);
         };
@@ -91,17 +91,17 @@ function pick(callback, log, deps) {
                 const net = networks[data.index];
                 if (!net) return;
                 if (!net.secure) return done(net.ssid, '');
-                keyboard.open({ prompt: 'Password for ' + net.ssid, placeholder: 'Password', min: 8, max: 63 }).then((password) => {
+                keyboard.open({ prompt: 'Password for ' + net.ssid, placeholder: 'Password', min: 8, max: 63, words: false }).then((password) => {
                     if (password !== null) return done(net.ssid, password);
                     // Returning to a view drops its listeners, so they are bound again (as Settings does).
                     const current = views.currentView;
                     if (current && current.id === LIST_ID && !current.listenerCount('pickNetwork')) bind(current, networks);
                 });
             });
-            view.on('typeName', () => keyboard.open({ prompt: 'Wi-Fi network name', placeholder: 'Network name', min: 1, max: 32 })
+            view.on('typeName', () => keyboard.open({ prompt: 'Wi-Fi network name', placeholder: 'Network name', min: 1, max: 32, words: false })
                 .then((ssid) => {
                     if (ssid === null) return show(networks);
-                    keyboard.open({ prompt: 'Password for ' + ssid, placeholder: 'Password, or empty if none', max: 63 })
+                    keyboard.open({ prompt: 'Password for ' + ssid, placeholder: 'Password, or empty if none', max: 63, words: false })
                         .then((password) => typed(ssid, password, networks));
                 }));
             view.on('scanAgain', () => scan(show));
