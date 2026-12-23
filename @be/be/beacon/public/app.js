@@ -338,7 +338,7 @@
     }
 
     function loadEtc () {
-        return Promise.all([loadCameraStreamSetting(), loadAutoUpdate(), loadJiboSync(), loadLanguage(), loadWakeTime(), loadFavorite(), loadSkillOffers(), loadAdvancedSecurity(), loadTailscale(), loadBeaconPassword(), loadBluetoothChime(), loadPlex(), window.BEaconAgent ? window.BEaconAgent.load() : Promise.resolve()]);
+        return Promise.all([loadCameraStreamSetting(), loadAutoUpdate(), loadJiboSync(), loadLanguage(), loadWakeTime(), loadFavorite(), loadCaptions(), loadSkillOffers(), loadAdvancedSecurity(), loadTailscale(), loadBeaconPassword(), loadBluetoothChime(), loadPlex(), window.BEaconAgent ? window.BEaconAgent.load() : Promise.resolve()]);
     }
 
     // Jibo's speech language: saved as soon as it is chosen; on failure the switch goes back.
@@ -367,6 +367,12 @@
         }).catch(function (err) { reportError(err); loadFavorite().catch(reportError); });
     };
 
+    // Captions: saved as soon as it is chosen.
+    var captionsSwitch = window.BEaconAppearance.createSwitch($('#captions-choices'), function (value) {
+        api('POST', '/api/captions', { enabled: value === 'on' }).then(function (data) { captionsSwitch.set(data.enabled ? 'on' : 'off'); toast('Captions ' + (data.enabled ? 'on.' : 'off.'), 'ok'); })
+            .catch(function (err) { loadCaptions(); reportError(err); });
+    });
+    function loadCaptions () { return api('GET', '/api/captions').then(function (data) { captionsSwitch.set(data.enabled ? 'on' : 'off'); }); }
     // Skill suggestions (custom skills' proactive offers): saved as soon as it is chosen.
     var offersSwitch = window.BEaconAppearance.createSwitch($('#skill-offers-choices'), function (value) {
         api('POST', '/api/skill-offers', { enabled: value === 'on' }).then(function (data) { offersSwitch.set(data.enabled ? 'on' : 'off'); toast('Skill suggestions saved.', 'ok'); })

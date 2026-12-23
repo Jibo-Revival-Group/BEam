@@ -193,6 +193,12 @@ function start (options, callback) {
         } catch (err) {
             warn('could not start the speech language:', err && err.message);
         }
+        // Last, so captions see what a skill asked Jibo to say before voices and languages change it.
+        try {
+            const jibo = require('jibo'); require('./lib/captions').install(jibo.tts, jibo.embodied.speech);
+        } catch (err) {
+            warn('could not start captions:', err && err.message);
+        }
     });
 
     const port = opts.port || Number(process.env.BEACON_PORT) || DEFAULT_PORT;

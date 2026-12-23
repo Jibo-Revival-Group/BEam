@@ -222,6 +222,13 @@ then kills `jibo-jetstream-service` so it reloads. Presets: `api.openjibo.com:44
 accepted in the request body. If `region` is missing or not `"api"`, it is
 forced to `"api"`. Public preset: `http://joap.5x1.com:80`.
 
+## Captions
+
+More > Jibo > Captions (also on Jibo's own BEacon screen) writes what Jibo says at the bottom of his screen as he says
+it. Off by default; saved in `captions.json`. `beacon/lib/captions.js` wraps `jibo.tts.speak`, so every skill is covered.
+The speech engine's word times decide when each caption shows, and sentences and pauses start a new one. The API is
+`GET`/`POST /api/captions` with `{ "enabled": true }`. Sound effects and songs are not captioned.
+
 ## Etc
 
 The **Etc** panel (More → Location) can set Jibo's home location two ways:

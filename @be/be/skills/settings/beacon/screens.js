@@ -295,9 +295,10 @@ module.exports = app => {
         'address-link': id => p.link('reports', app.link('reports/' + id), back, 'Finish on your phone', 'Scan this to type the address there.'),
 
         // ---- Jibo ----
-        jibo: () => Promise.all(['wake-time', 'menu', 'skill-offers', 'auto-update', 'bluetooth/chime'].map(app.get, app)).then(r => {
+        jibo: () => Promise.all(['wake-time', 'menu', 'skill-offers', 'auto-update', 'bluetooth/chime', 'captions'].map(app.get, app)).then(r => {
             const fav = r[1].skills.filter(s => s.id === r[1].favorite)[0];
             return p.cards('jibo', 'Jibo', back, [{ icon: 'bedtime', label: 'Wakes up', value: clock(r[0].time), tap: go('wake') }, { icon: 'star', label: 'Favorite skill', value: fav ? fav.label : 'None', tap: go('favorite') },
+                { icon: 'closed-caption', label: 'Captions', value: onOff(r[5].enabled), on: r[5].enabled, tap: flip('captions', !r[5].enabled) },
                 { icon: 'notifications', label: 'Suggest skills', value: onOff(r[2].enabled), on: r[2].enabled, tap: flip('skill-offers', !r[2].enabled) }, { icon: 'update', label: 'Update skills', value: r[3].enabled ? 'By himself' : 'When you ask', on: r[3].enabled, tap: flip('auto-update', !r[3].enabled) },
                 { icon: 'bluetooth', label: 'Bluetooth sound', value: CHIMES.filter(c => c[0] === r[4].sound)[0][1], tap: go('chime') }]);
         }),
