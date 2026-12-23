@@ -1789,9 +1789,17 @@
     window.addEventListener('dragover', function (event) { event.preventDefault(); });
     window.addEventListener('drop', function (event) { event.preventDefault(); });
 
+    // The QR codes on Jibo's screen link straight to a page, a section of More (#group-chat) or a person's reports (#reports/<id>).
+    function openLink (name) {
+        if (name.indexOf('reports/') === 0) { reportsPersonId = decodeURIComponent(name.slice(8)); name = 'reports'; }
+        var section = /^group-[a-z]+$/.test(name) && document.getElementById(name);
+        if (section) { name = 'etc'; }
+        showPanel(name);
+        if (section) { loaders.etc().catch(function () {}).then(function () { section.scrollIntoView({ block: 'start' }); }); }
+    }
     window.addEventListener('hashchange', function () {
         var name = location.hash.slice(1);
-        if ((loaders[name] || name === 'themes' || name === 'skills') && name !== state.panel) { showPanel(name); }
+        if (/^(reports\/|group-)/.test(name) || (loaders[name] || name === 'themes' || name === 'skills') && name !== state.panel) { openLink(name); }
     });
 
     setInterval(function () {
@@ -1817,5 +1825,5 @@
         }
     });
 
-    showPanel(location.hash.slice(1) || 'status');
+    openLink(location.hash.slice(1) || 'status');
 }());

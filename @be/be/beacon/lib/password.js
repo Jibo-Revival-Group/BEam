@@ -13,6 +13,8 @@ const COOKIE = 'beacon_session';
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 const ITERATIONS = 50000;
 const MIN_LENGTH = 4, MAX_LENGTH = 128;
+const TRIES = 5, LOCK_MS = 5 * 60 * 1000;
+const JIBO = 'jibo'; // who is guessing, when it's on Jibo's own screen
 
 function file() { return path.join(paths.dataDir(), 'beacon-password.json'); }
 function read() {
@@ -41,6 +43,33 @@ function same(a, b) {
 }
 
 function enabled() { return !!read(); }
+/** True when the password is six numbers, so Jibo's own screen can ask with a number pad. */
+function isPin() { const data = read(); return !!(data && data.pin); }
+
+// Five wrong guesses in a row from one place (a device's address, or Jibo's screen) make it wait five minutes. Kept in
+// memory: restarting Jibo starts over, which nobody can do faster than waiting.
+const wrong = {};
+function locked(who) { const w = wrong[who]; if (w && w.until && w.until <= Date.now()) { delete wrong[who]; return 0; } return w && w.until ? w.until - Date.now() : 0; }
+function triesLeft(who) { return TRIES - (locked(who) ? TRIES : wrong[who] ? wrong[who].count : 0); }
+function missed(who) {
+    const w = wrong[who] || (wrong[who] = { count: 0, until: 0 }); w.count++;
+    if (w.count >= TRIES) { w.until = Date.now() + LOCK_MS; }
+}
+/** Resolves with the saved data when password is right; otherwise counts a wrong guess against who. */
+function verify(password, who) {
+    const data = read();
+    if (!data) { return Promise.reject(fail('BEacon has no password.', 400)); }
+    const tooMany = () => fail('Too many tries. Wait ' + Math.ceil(locked(who) / 60000) + ' minutes and try again.', 429);
+    if (locked(who)) { return Promise.reject(tooMany()); }
+    if (typeof password !== 'string') { return Promise.reject(fail('Wrong password.', 401)); }
+    // Counted before hashing, so many guesses sent at once can't slip past; a right one clears it.
+    missed(who);
+    return hash(password, data.salt).then(key => {
+        // A wrong guess answers after a second, which slows guessing over the network.
+        if (!same(key, data.hash)) { return new Promise((resolve, reject) => setTimeout(() => reject(fail('Wrong password.', 401)), 1000)); }
+        delete wrong[who]; return data;
+    });
+}
 
 function token(req) {
     const match = /(?:^|;\s*)beacon_session=([0-9a-f]{64})(?:;|$)/.exec((req && req.headers && req.headers.cookie) || '');
@@ -83,7 +112,7 @@ function set(password, req) {
     }
     const salt = crypto.randomBytes(16).toString('hex');
     return hash(password, salt).then(key => {
-        const data = { salt: salt, hash: key, sessions: {}, devices: {} };
+        const data = { salt: salt, hash: key, pin: /^\d{6}$/.test(password), sessions: {}, devices: {} };
         const id = newSession(data);
         rememberDevice(data, address(req));
         write(data);
@@ -93,12 +122,7 @@ function set(password, req) {
 
 /** Checks the password and resolves a new 30-day session (and remembers the device unless remember is false). */
 function login(password, req, remember) {
-    const data = read();
-    if (!data) { return Promise.reject(fail('BEacon has no password.', 400)); }
-    if (typeof password !== 'string') { return Promise.reject(fail('Wrong password.', 401)); }
-    return hash(password, data.salt).then(key => {
-        // A wrong guess answers after a second, which slows guessing over the network.
-        if (!same(key, data.hash)) { return new Promise((resolve, reject) => setTimeout(() => reject(fail('Wrong password.', 401)), 1000)); }
+    return verify(password, address(req)).then(data => {
         const fresh = read(); // re-read: another browser may have logged in, or the password changed, while hashing
         if (!fresh || fresh.hash !== data.hash) { throw fail('The password just changed. Try again.', 409); }
         const id = newSession(fresh);
@@ -116,6 +140,12 @@ function logout(req) {
     write(data);
 }
 
+/** Every browser and phone has to log in again. */
+function signOutAll() {
+    const data = read();
+    if (data) { data.sessions = {}; data.devices = {}; write(data); }
+}
+
 function clear() {
     try { fs.unlinkSync(file()); }
     catch (error) { if (error.code !== 'ENOENT') { throw error; } }
@@ -127,4 +157,4 @@ function cookie(id, remember) {
         : COOKIE + '=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax';
 }
 
-module.exports = { enabled, check, set, login, logout, clear, cookie, SESSION_MS };
+module.exports = { enabled, isPin, check, set, verify, locked, triesLeft, login, logout, signOutAll, clear, cookie, SESSION_MS, JIBO };

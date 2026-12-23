@@ -63,6 +63,20 @@ images are resized in the browser on a `<canvas>`.
 If port 8123 is already taken, BEacon retries once and then gives up quietly;
 Be itself is never blocked by it. Set `BEACON_PORT` to use a different port.
 
+## On Jibo's screen
+
+Settings › More Settings opens BEacon on Jibo himself, in big cards (`skills/settings/beacon/`). Only BEacon looks like this;
+Jibo's other screens keep their original design.
+
+- `index.js`: opens it, goes between screens, and reads and saves everything through this same HTTP API on 127.0.0.1.
+- `screens.js`: one function per screen. `parts.js`: cards, split screens, number pad, wheels. `ui.js`: drawing and touches.
+- `qr.js`: the QR codes. They link straight to a page at Jibo's own address: `#store`, `#people`, `#reports/<person id>`,
+  `#group-chat` (any section of More). Long links, keys, photos and files are finished on a phone this way.
+- It closes after three minutes without a touch. Everything is saved as it is changed.
+- The password can be a six-number PIN chosen on Jibo, which the web page asks for too. Five wrong tries from one place
+  (Jibo's screen, or one device) wait five minutes. A password with letters is typed on Jibo's keyboard instead.
+- A view that opens the shared keyboard is closed and made again by the SDK; `UI.hold()` and `resume()` carry the drawing over.
+
 ## Screen
 
 The **Screen** panel shows Jibo's face in the browser and lets you touch it

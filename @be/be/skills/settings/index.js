@@ -899,17 +899,31 @@ class StorageSkill extends SubSkill_1.default {
         super.destroy();
     }
 }
-// Settings › More Settings: where to find BEacon (robot's own address) plus a QR code for the portal.
+// Settings › More Settings: BEacon on Jibo's own screen (skills/settings/beacon).
 class MoreSettingsSkill extends SubSkill_1.default {
     constructor(skill, intent, onClose) {
         super(skill, intent, onClose);
-        this.view = jibo.face.views.createView('View', 'assets/more/moreView.json');
-        this.view.on(jibo.face.views.LOADED, (view) => {
-            view.getComponentById('address').text = MoreSettingsSkill.address() || 'this robot\'s IP address';
-        });
-        this.view.once(jibo.face.views.CLOSED, this.destroyThenClose);
-        jibo.face.views.addView(this.view);
-        this.timeout = setTimeout(() => this.stopAndDestroy(this.onClose), STORAGE_TIMEOUT);
+        const views = jibo.face.views;
+        views.disableMovement = true; // he holds still under a finger, as in the menus
+        this.view = views.createView('View', { viewConfig: { type: 'View', id: 'beaconView', ignoreSwipeDown: true }, componentConfigs: [] }, false);
+        this.viewClosed = () => { if (!this.app || !this.app.ui.held) { this.destroyThenClose(); } }; // the keyboard covering it closes it too
+        this.watch(this.view);
+        views.changeView({ addView: this.view }, () => {
+            if (!this.view || this.app) { return; }
+            try {
+                const App = require('./beacon');
+                this.app = new App(this.view, { id: 'beaconView', address: MoreSettingsSkill.address, returned: view => { this.watch(view); views.borderVisible = false; }, redirect: (name, options) => this.skill.redirect(name, options), leave: () => views.changeView({ remove: true }, () => { }, () => { }) }, this.log);
+            }
+            catch (err) {
+                this.log.error('BEacon screen', err);
+                views.changeView({ remove: true }, () => { }, () => { });
+            }
+        }, () => { if (this.view) { this.destroyThenClose(); } });
+    }
+    watch(view) {
+        this.view = view;
+        view.borderNeeded = false; // no dark edge around the coloured pages
+        view.once(jibo.face.views.CLOSED, this.viewClosed);
     }
     static address() {
         const ifaces = require('os').networkInterfaces();
@@ -921,7 +935,8 @@ class MoreSettingsSkill extends SubSkill_1.default {
         return null;
     }
     stopAndDestroy(done) {
-        if (this.view) { this.view.removeListener(jibo.face.views.CLOSED, this.destroyThenClose); }
+        if (this.view) { this.view.removeListener(jibo.face.views.CLOSED, this.viewClosed); }
+        if (this.app) { this.app.close(); }
         jibo.face.views.changeView({ removeAll: true, leaveEmpty: true }, () => {
             this.destroy();
             done();
@@ -931,8 +946,8 @@ class MoreSettingsSkill extends SubSkill_1.default {
         });
     }
     destroy() {
-        clearTimeout(this.timeout);
-        this.timeout = null;
+        if (this.app) { this.app.close(); }
+        this.app = null;
         this.view = null;
         super.destroy();
     }

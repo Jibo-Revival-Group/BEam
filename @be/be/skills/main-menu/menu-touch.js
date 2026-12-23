@@ -197,4 +197,4 @@ class Session {
         return view;
     }
 }
-module.exports = { show: show, addBackIcon: addBackIcon, whenOpen: whenOpen, steady: steady, Session: Session, SLOP: SLOP };
+module.exports = { show: show, addBackIcon: addBackIcon, whenOpen: whenOpen, steady: steady, listen: listen, Session: Session, SLOP: SLOP };
