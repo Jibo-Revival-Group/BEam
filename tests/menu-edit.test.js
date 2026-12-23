@@ -65,7 +65,8 @@ try {
 
     // About
     assert.deepStrictEqual(l.about('@be/one'), { name: 'One', customId: 'beam-one', author: 'Zane V', version: '1.2.0', readme: '# One', dir: '/skills/one' });
-    const builtIn = l.about('clock'); assert.strictEqual(builtIn.author, null); assert.strictEqual(builtIn.version, null); assert.strictEqual(builtIn.readme, ''); assert.strictEqual(l.about('nope'), null);
+    const builtIn = l.about('clock'); assert.strictEqual(builtIn.author, 'Jibo Inc.'); assert.strictEqual(builtIn.version, null);
+    l.inventory().skills.filter(s => !s.customId).forEach(s => assert(readme.parse(l.about(s.id).readme, '').length > 1, 'no About text for ' + s.id)); assert.strictEqual(l.about('nope'), null);
 
     // README
     const blocks = readme.parse(['# My Skill', '<p align="center"><img src="x.png"></p>', '![badge](https://img.shields.io/a.svg)', 'Say **hello** to [Jibo](https://x.y) and', '`run` it &amp; *smile*.', '', '## Use', '- one', '  more', '  - two', '3. three', '', '```js', 'secret()', '```', '![shot](./docs/a%20b.png)', '![no](../../etc/x.png)', '<!-- hidden', 'x -->', '| A | B |', '|---|---|', '| c | d |'].join('\n'), 'My Skill');

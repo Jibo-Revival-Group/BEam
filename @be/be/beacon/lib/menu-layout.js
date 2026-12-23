@@ -186,12 +186,18 @@ function create(options) {
         if (folder) { result.viewConfig.id += '-' + folder.id; result.viewConfig.title = folder.name; }
         return result;
     }
-    // What the About page shows. Built-in skills have no author or version, so they get neither.
+    // Jibo's own skills are described in one file: a "# <id>" heading, then that skill's text.
+    function describe(id) {
+        const part = fs.readFileSync(path.join(menuRoot, 'resources/about.md'), 'utf8').split(/^# /m).filter(p => p.split(/\r?\n/)[0].trim() === id)[0];
+        return part ? part.slice(part.indexOf('\n') + 1).trim() : '';
+    }
+    // What the About page shows. Built-in skills came with Jibo: an author, no version.
     function about(id) {
         const s = available().filter(x => x.id === id)[0]; if (!s) { return null; }
-        const item = s.customId && customSkills.inventory().skills.filter(x => x.id === s.customId)[0];
-        return { name: s.label, customId: s.customId || null, author: item && item.origin && item.origin.developer || null, version: item && item.manifest.version || null,
-            readme: item && item.readme || '', dir: s.customId ? path.dirname(s.icon) : null };
+        if (!s.customId) { return { name: s.label, customId: null, author: 'Jibo Inc.', version: null, readme: describe(id), dir: null }; }
+        const item = customSkills.inventory().skills.filter(x => x.id === s.customId)[0];
+        return { name: s.label, customId: s.customId, author: item && item.origin && item.origin.developer || null, version: item && item.manifest.version || null,
+            readme: item && item.readme || '', dir: path.dirname(s.icon) };
     }
     function choose(skill, destination) {
         const stack = skill._beamMenuStack || (skill._beamMenuStack = []);
