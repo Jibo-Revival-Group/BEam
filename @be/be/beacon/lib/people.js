@@ -84,9 +84,23 @@ function canSetOwner (looper) {
     return !isRobotMember(looper) && !isOwnerMember(looper);
 }
 
-function mapMember (looper) {
+// The face/voice models on the robot are the truth: the node's enrolled flag was set only when the cloud call (and
+// SSM's boot-time copy of the person) worked, so people added after boot showed "not enrolled" after enrolling.
+// Each list is a Set of member ids, or null when its service can't answer (then the flag is used).
+function localModels (jibo) {
+    const faces = jibo.ics ? asPromise((cb) => jibo.ics.getIdentityList(cb))
+        .then((r) => new Set(((r && r.face) || []).map((s) => s.name))).catch(() => null) : Promise.resolve(null);
+    const voices = jibo.jetstream ? Promise.resolve().then(() => jibo.jetstream.getEnrolledSpeakers())
+        .then((ids) => Array.isArray(ids) ? new Set(ids) : null).catch(() => null) : Promise.resolve(null);
+    // A stuck service must not hang the People page.
+    const within = (promise) => Promise.race([promise, new Promise((resolve) => setTimeout(resolve, 3000, null))]);
+    return Promise.all([within(faces), within(voices)]).then((r) => ({ faces: r[0], voices: r[1] }));
+}
+
+function mapMember (looper, models) {
     const data = looper.data || {};
     const enrolled = data.enrolled || {};
+    models = models || {};
     const photo = photoPathFor(looper);
     const id = looper.id || looper._id;
     return {
@@ -103,8 +117,8 @@ function mapMember (looper) {
         status: data.status || null,
         accountId: data.accountId || null,
         enrolled: {
-            face: !!(enrolled.face),
-            voice: !!(enrolled.voice)
+            face: models.faces ? models.faces.has(id) : !!(enrolled.face),
+            voice: models.voices ? models.voices.has(id) : !!(enrolled.voice)
         },
         hasPhoto: !!photo,
         // v changes with the photo, so nobody keeps showing the old one.
@@ -141,7 +155,8 @@ function loadRootAndLoop (jibo) {
 function list () {
     const jibo = ensureRobot();
     return jibo.kb.onInit().then(() => {
-        return loadRootAndLoop(jibo).then((results) => {
+        return Promise.all([loadRootAndLoop(jibo), localModels(jibo)]).then((all) => {
+            const results = all[0];
             const root = results[0];
             const loop = results[1] || [];
             const rootData = (root && root.data) || {};
@@ -156,7 +171,7 @@ function list () {
                 lastCloudMemberCount: (typeof rootData.lastCloudMemberCount === 'number')
                     ? rootData.lastCloudMemberCount
                     : null,
-                members: loop.map(mapMember)
+                members: loop.map((looper) => mapMember(looper, all[1]))
             };
         });
     }).catch((err) => {
