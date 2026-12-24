@@ -13,7 +13,7 @@ module.exports = global.beOfflineMode || (global.beOfflineMode = create());
 
 function create() {
     const fs = require('fs'), path = require('path'), childProcess = require('child_process');
-    const ASR_DIR = process.env.OFFLINE_ASR_DIR || '/opt/jibo/offline-asr';
+    const ASR_DIR = process.env.OFFLINE_ASR_DIR || path.join(__dirname, 'asr');
     const DATA = path.join(__dirname, 'commands.json');
     let jibo = null, helper = null, helperLines = null, restartTimer = null, hotwordToken = null;
     let data = null, matcher = null, inFlight = null, busy = false, turnCount = 0, nextFile = null;

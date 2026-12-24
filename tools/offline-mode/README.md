@@ -68,7 +68,7 @@ questions about Jibo or his household need no web: BEefy's engine works them out
 
 ## Files on the robot
 
-`/opt/jibo/offline-asr/` (not in git, ~110 MB): `bin/offline-asr` (build.sh), `lib/` (Ubuntu's armhf
+`@be/be/offline-mode/asr/` (79 MB, part of BEam, so it comes with installs and updates): `bin/offline-asr` (build.sh), `lib/` (Ubuntu's armhf
 `ld-linux-armhf.so.3 libc.so.6 libm.so.6 libstdc++.so.6 libgcc_s.so.1 libatomic.so.1` from
 `/usr/arm-linux-gnueabihf/lib`, plus `libvosk.so` from the Vosk 0.3.45 armv7l release: Vosk needs a newer glibc than
 Jibo's 2.20, so it runs under that loader), `model/` (vosk-model-small-en-us-0.15 unpacked). The recognizer
