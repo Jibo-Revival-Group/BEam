@@ -1686,6 +1686,8 @@ class CircadianExpression {
                     return false;
                 }
             });
+            const todaysHolidays = yield be_framework_1.BeSkill.plugins.holiday.filterHolidayNamesByDate(today, true);
+            idleQueries.push(...require('./seasonal')(type, today, celebratedHolidays, todaysHolidays));
             this.skill.log.debug(`Read ${idleQueries.length} date-applicable queries from config file.`);
             this.weightedIdleQueries = idleQueries.map((idleQuery) => {
                 return { data: idleQuery.query, weight: idleQuery.weight };
