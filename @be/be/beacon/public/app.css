@@ -650,7 +650,7 @@ main.is-store { max-width: none; width: 100%; margin: 0; padding: 0 12px 32px; }
 .store-options-menu { position: absolute; right: 0; top: calc(100% + 8px); min-width: 208px; z-index: 50; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg-card); box-shadow: 0 8px 28px rgba(35, 64, 85, .14); }
 .store-options-menu[hidden] { display: none; }
 .store-options-menu button, .store-options-menu a { display: block; box-sizing: border-box; text-decoration: none; width: 100%; border: 0; background: var(--bg-card); padding: 12px; text-align: left; border-radius: 8px; font: inherit; color: var(--text); cursor: pointer; }
-.store-options-menu button:hover, .store-options-menu button:focus, .store-options-menu a:hover, .store-options-menu a:focus { background: var(--hover); }
+.store-options-menu button:hover, .store-options-menu button:focus-visible, .store-options-menu a:hover, .store-options-menu a:focus-visible { background: var(--hover); }
 .store-switch-slider { position: absolute; top: 0; bottom: 0; left: 0; width: 50%; border-radius: 28px; background: #0a9ed8; transform: translateX(0); transition: transform 240ms ease; pointer-events: none; }
 .store-switch.is-skills .store-switch-slider { transform: translateX(100%); }
 .store-switch-tab { position: relative; z-index: 1; width: 50%; padding: 13px 18px; border: 0; background: transparent; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; transition: color 180ms ease; }
@@ -1260,6 +1260,7 @@ a.details-developer-name:hover { text-decoration: underline; }
 .memory-list li span { overflow-wrap: anywhere; }
 .skill-settings-fields .skill-setting { flex-wrap: wrap; gap: 8px 12px; }
 .skill-settings-fields .skill-setting + .skill-setting { margin-top: 24px; }
+.skill-settings-fields .skill-setting > .hint { flex-basis: 100%; padding-top: 0; }
 .skill-settings-preview { max-width: 100%; max-height: 160px; display: block; }
 .skill-settings-fields audio.skill-settings-preview { width: 100%; }
 
@@ -1425,3 +1426,24 @@ input[type="file"]::file-selector-button { margin-right: 12px; padding: 8px 16px
 @keyframes mode-spark { 0% { opacity: 1; transform: rotate(var(--turn)) translateX(46px) scale(1.5); } 60% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--turn)) translateX(150px) scale(.3); } }
 @keyframes mode-land { 0% { transform: scale(1); } 28% { transform: scale(1.1, .88); } 58% { transform: scale(.96, 1.05); } 100% { transform: scale(1); } }
 @keyframes mode-wait { from { opacity: 0; } to { opacity: 1; } }
+
+/* Popups and full pages: the page behind stays put (dialog.js sets has-dialog while one is open). */
+html.has-dialog, html.has-dialog body { overflow: hidden; }
+.modal, .theme-details, .full-page { overscroll-behavior: contain; }
+.modal.beacon-dialog { z-index: 1300; } /* BEacon's own popups go over everything, full pages included */
+.dialog-check { display: flex; align-items: center; gap: 12px; margin-top: 16px; cursor: pointer; }
+.dialog-check input { margin: 0; }
+/* Full pages (Skill settings, Manage Storefronts): cover the app, with a back arrow in a bar like the toolbar. */
+.full-page { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1000; overflow-y: auto; -webkit-overflow-scrolling: touch; background: var(--bg); }
+.full-page[hidden] { display: none; }
+.full-page-bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; height: var(--toolbar-h); padding: 0 16px 0 8px; padding-top: env(safe-area-inset-top, 0px); box-sizing: content-box; background: var(--toolbar-bg); color: var(--white); box-shadow: 0 4px 0 var(--accent-blue); }
+.full-page-bar h2 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--round); font-size: 22px; color: inherit; }
+.full-page-back { display: flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.full-page-back:hover { background: rgba(255, 255, 255, 0.16); }
+.full-page-body { max-width: 800px; margin: 0 auto; padding: 28px 24px calc(40px + env(safe-area-inset-bottom, 0px)); }
+.full-page-body > .hint:first-child { padding-top: 0; }
+.icon-back { --icon-image: url("icons/material/arrow_back.svg"); }
+@media (max-width: 600px) { .full-page-body { padding: 20px 16px calc(32px + env(safe-area-inset-bottom, 0px)); } }
+
+.advanced-warning { margin: 0 0 16px; padding: 10px 12px; border-radius: 8px; font-size: 14px; line-height: 1.45; color: #8a1c1c; background: #fdecec; border: 1px solid #f2a8a8; }
+:root[data-appearance="dark"] .advanced-warning { color: #ffb4b4; background: #3a1616; border-color: #8a3030; }

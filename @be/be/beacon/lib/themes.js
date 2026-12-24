@@ -63,7 +63,7 @@ function create(options) {
     const version = opts.version || tbdVersion; let queue = Promise.resolve(); let downloading = false;
     let downloadProgress = { state: 'idle' };
     function progress(id) { return Object.assign({}, !id || downloadProgress.id === id ? downloadProgress : { id: id, state: 'idle' }); }
-    let bannerQueue = Promise.resolve(); const bannerPending = Object.create(null), refreshingSources = Object.create(null), latestRefresh = Object.create(null);
+    let bannerQueue = Promise.resolve(), shrinkQueue = Promise.resolve(); const shrink = opts.shrink || require('./banner-shrink'); const bannerPending = Object.create(null), shrinking = Object.create(null), refreshingSources = Object.create(null), latestRefresh = Object.create(null);
     function atomic(file, data) {
         paths.ensureDir(path.dirname(file)); const temp = file + '.tmp-' + crypto.randomBytes(6).toString('hex');
         try { fs.writeFileSync(temp, JSON.stringify(data, null, 2)); fs.renameSync(temp, file); }
@@ -394,7 +394,7 @@ function create(options) {
         // Keyed by release, so a refresh that finds the same release keeps the saved banner.
         const key = stores.hash(entry.bannerUrl + ':' + (entry.release && entry.release.id || entry.commit || source.refreshedAt || ''));
         const file = path.join(root, 'banners', key + '.png'); const missing = file + '.missing';
-        if (fs.existsSync(file)) { return Promise.resolve(file); }
+        if (fs.existsSync(file)) { return Promise.resolve(small(file)); }
         if (fs.existsSync(missing)) { return Promise.resolve(null); }
         if (bannerPending[key]) { return bannerPending[key]; }
         // Bound image decoding/network memory without blocking theme mutations.
@@ -409,18 +409,32 @@ function create(options) {
                 finally { if (fs.existsSync(temp)) { fs.unlinkSync(temp); } }
             }
             // Keep the browser cache on disk bounded across storefront updates.
-            const cached = fs.readdirSync(path.dirname(file)).filter(n => /\.png(?:\.missing)?$/.test(n)).map(n => {
+            const cached = fs.readdirSync(path.dirname(file)).filter(n => /\.(?:png|jpg)(?:\.missing)?$/.test(n)).map(n => {
                 const p = path.join(root, 'banners', n); const stat = fs.statSync(p); return { path: p, size: stat.size, time: stat.mtime.getTime() };
             }).sort((a, b) => a.time - b.time);
             let size = cached.reduce((total, item) => total + item.size, 0);
             cached.forEach((item, i) => {
                 if (item.path !== file && (size > 64 * 1024 * 1024 || i < cached.length - 2048)) { fs.unlinkSync(item.path); size -= item.size; }
             });
-            return buf ? file : null;
+            return buf ? small(file) : null;
         })));
         bannerQueue = pending.catch(() => {});
         bannerPending[key] = pending.then(value => { delete bannerPending[key]; return value; }, err => { delete bannerPending[key]; throw err; });
         return bannerPending[key];
+    }
+    // The small copy is made in the background (one at a time: decoding full-HD PNGs is memory-hungry), so a
+    // banner without one yet is served as it is instead of making the Store wait.
+    function small(file) {
+        const done = ['.small.jpg', '.small.png'].map(ext => file.replace(/\.png$/, ext)).filter(f => fs.existsSync(f))[0];
+        if (done) { return done; }
+        if (!shrinking[file]) {
+            shrinking[file] = shrinkQueue = shrinkQueue.then(() => shrink(fs.readFileSync(file))).then(out => {
+                if (!out) { return; }
+                const target = file.replace(/\.png$/, '.small.' + out.ext), temp = target + '.tmp-' + crypto.randomBytes(6).toString('hex');
+                fs.writeFileSync(temp, out.buf); fs.renameSync(temp, target);
+            }).catch(() => {}).then(() => { delete shrinking[file]; });
+        }
+        return file;
     }
     function migrate() {
         const s = read(); if (s.migratedEye) { return; }

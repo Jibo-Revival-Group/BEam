@@ -17,7 +17,7 @@ class Node {
 }
 function all(node) { return node.children.reduce((list, c) => list.concat(c, all(c)), []); }
 const ids = {}; const body = new Node('body');
-for (const id of ['store-sort-field', 'store-sort-order', 'store-content', 'themes-summary', 'theme-file', 'edit-main-menu', 'store-skill-list', 'upload-store-zip', 'store-sources', 'store-list', 'store-switch', 'store-tab-themes', 'store-tab-skills', 'store-themes', 'store-skills', 'store-options', 'store-options-menu', 'store-options-button', 'manage-storefronts', 'store-management', 'close-store-management', 'theme-details', 'theme-details-title', 'theme-details-meta', 'theme-details-readme', 'theme-details-about', 'store-tab-voices', 'store-voices', 'store-voice-list', 'voices-summary', 'voice-offer', 'voice-offer-text', 'voice-offer-yes', 'voice-offer-no']) {
+for (const id of ['store-sort-field', 'store-sort-order', 'store-content', 'themes-summary', 'theme-file', 'edit-main-menu', 'store-skill-list', 'upload-store-zip', 'store-sources', 'store-list', 'store-switch', 'store-tab-themes', 'store-tab-skills', 'store-themes', 'store-skills', 'store-options', 'store-options-menu', 'store-options-button', 'manage-storefronts', 'store-management', 'close-store-management', 'theme-details', 'theme-details-title', 'theme-details-meta', 'theme-details-readme', 'theme-details-about', 'store-tab-voices', 'store-voices', 'store-voice-list', 'voices-summary', 'voice-offer', 'voice-offer-text', 'voice-offer-yes', 'voice-offer-no', 'skill-settings', 'skill-settings-close']) {
     ids[id] = body.appendChild(new Node('div'));
 }
 ids['store-sort-field'].value = 'votes';
@@ -30,7 +30,9 @@ const document = { body, activeElement: close, createElement: tag => new Node(ta
     addEventListener: (type, handler) => documentEvents[type] = handler,
     querySelectorAll: () => [],
     querySelector: selector => selector === '#theme-details [data-action="close-theme-details"]' ? close : ids[selector.slice(1)] };
-const timers = []; const window = { clearInterval: () => {}, setInterval: (fn, delay) => { timers.push({ fn, delay }); return timers.length; } }; const calls = [], errors = [], messages = [];
+const asked = [];   // BEacon's popup (dialog.js): answers Remove / Add with the stored link
+const timers = []; const window = { clearInterval: () => {}, setInterval: (fn, delay) => { timers.push({ fn, delay }); return timers.length; },
+    BEaconDialog: { ask: options => { asked.push(options); return Promise.resolve({ checked: false, value: 'https://github.com/ZaneThePython/Astra' }); } } }; const calls = [], errors = [], messages = [];
 const theme = { id: 'theme-id', revision: 'revision', manifest: { name: 'Astra', version: '1.0.0', supported: '3.1.6' }, compatibility: { status: 'compatible' },
     images: { 'face/eye.png': { width: 500, height: 500 } }, active: false, pending: false, origin: { kind: 'zip' } };
 let inventory = { active: null, live: { live: true }, themes: [theme] };
@@ -92,6 +94,7 @@ async function run() {
     const remove = all(ids['store-list']).find(n => n.tagName === 'button' && n.textContent === 'Remove');
     assert(remove && !remove.disabled, 'Matching installed version offers Remove');
     await remove.onclick(); assert(calls.some(c => c.method === 'DELETE' && c.url === '/api/themes?id=theme-id'));
+    assert.deepStrictEqual([asked[asked.length - 1].title, asked[asked.length - 1].cancel, asked[asked.length - 1].ok, asked[asked.length - 1].check], ['Remove Astra?', 'Keep', 'Remove', null], 'themes have no saved data to ask about');
     catalog.entries[0].release = { id: 20, tag: 'v2.0.0' };
     theme.origin = Object.assign({}, theme.origin, { release: { id: 10, tag: 'v1.0.0' } });
     await ui.loadStore(false);
@@ -134,8 +137,8 @@ async function run() {
     assert.strictEqual(ids['store-management'].hidden, false); assert.strictEqual(ids['store-options-menu'].hidden, true);
     ids['store-management'].events.click({ target: ids['close-store-management'] });
     assert.strictEqual(ids['store-management'].hidden, false, 'Clicks inside management do not dismiss it');
-    ids['store-management'].events.click({ target: ids['store-management'] });
-    assert.strictEqual(ids['store-management'].hidden, true, 'Backdrop dismisses management');
+    ids['store-management'].events.keydown({ key: 'Escape' });
+    assert.strictEqual(ids['store-management'].hidden, true, 'Escape closes management');
     assert.strictEqual(document.activeElement, ids['store-options-button']);
     ids['store-options-button'].onclick(); ids['upload-store-zip'].onclick();
     assert(ids['theme-file'].clicked); assert.strictEqual(ids['store-options-menu'].hidden, true);

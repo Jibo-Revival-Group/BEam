@@ -87,6 +87,17 @@
             event.source.postMessage({ type: 'beacon-replay', recording: recordings[m.port], at: replayAt, play: !!playing }, origin(m.port));
         }
     });
+    // The live Skills Manager asks here before it stops Be (service-pages.js), since its own page can't show a BEacon popup.
+    window.addEventListener('message', function (event) {
+        var m = event.data, d = $('stop-be');
+        if (!m || m.type !== 'beacon-stop-be' || !frames[m.port] || event.source !== frames[m.port].contentWindow || event.origin !== origin(m.port) || d.open) { return; }
+        $('stop-be-text').textContent = m.what + ' shuts down BEacon, including this page. Jibo\'s face, voice and skills stop too, and this console stops answering until Be is started again (or Jibo restarts).';
+        function answer(stop) { d.close(); event.source.postMessage({ type: 'beacon-stop-be', stop: stop }, event.origin); }
+        d.querySelector('[value="keep"]').onclick = function () { answer(false); };
+        d.querySelector('[value="stop"]').onclick = function () { answer(true); };
+        d.oncancel = function (event) { event.preventDefault(); answer(false); };   // Escape keeps Be running
+        d.showModal(); d.querySelector('[value="keep"]').focus();
+    });
     function stopPlaying() { clearInterval(playing); playing = null; }
     function goLive(clear) {
         stopPlaying(); recordings = null; clearTimeout(seekTimer);

@@ -2,6 +2,7 @@
 (function () {
     'use strict';
     function $(selector) { return document.querySelector(selector); }
+    function ask(options) { return window.BEaconDialog.ask(options); }
     function el(tag, css, text) {
         var n = document.createElement(tag); if (css) { n.className = css; }
         if (text !== undefined) { n.textContent = String(text); } return n;
@@ -173,11 +174,12 @@
             $('#store-options-button').setAttribute('aria-expanded', 'false');
             if (focus) { $('#store-options-button').focus(); }
         }
-        $('#store-options-button').onclick = function () {
+        $('#store-options-button').onclick = function (event) {
             var open = $('#store-options-menu').hidden;
             $('#store-options-menu').hidden = !open;
             $('#store-options-button').setAttribute('aria-expanded', String(open));
-            if (open) { $('#manage-storefronts').focus(); }
+            // Only a keyboard opening (click detail 0) moves focus in; a tap would leave the first item looking selected.
+            if (open && event && event.detail === 0) { $('#manage-storefronts').focus(); }
         };
         $('#store-options').addEventListener('keydown', function (event) {
             if (event.key === 'Escape') { event.preventDefault(); closeOptions(true); }
@@ -207,7 +209,7 @@
         sortOrders();
         $('#manage-storefronts').onclick = function () {
             managementOpener = $('#store-options-button'); closeOptions();
-            $('#store-management').hidden = false; $('#close-store-management').focus();
+            $('#store-management').hidden = false; $('#store-management').scrollTop = 0; $('#close-store-management').focus();
         };
         function closeManagement() {
             $('#store-management').hidden = true;
@@ -323,7 +325,6 @@
             return request('GET', '').then(function (data) {
                 draw(data.values); status.textContent = '';
                 $('#skill-settings-close').onclick = close;
-                box.onkeydown = function (event) { if (event.key === 'Escape') { close(); } };
                 $('#skill-settings-save').onclick = function () {
                     var values = {};
                     Object.keys(inputs).forEach(function (key) {
@@ -332,8 +333,8 @@
                     });
                     request('POST', '', { values: values }).then(function () { status.textContent = 'Saved.'; }, function (error) { status.textContent = error.message; });
                 };
-                box.hidden = false; $('#skill-settings-close').focus();
-            }, function (error) { status.textContent = ''; alert(error.message); });
+                box.hidden = false; box.scrollTop = 0; $('#skill-settings-close').focus();
+            }, function (error) { status.textContent = ''; reportError(error); });
         }
         function details(id) {
             return api('GET', '/api/store/details?id=' + encodeURIComponent(id)).then(function (data) {
@@ -472,9 +473,11 @@
                     existing.manifest.version !== entry.manifest.version || !!entry.release);
                 var remove = existing && !different;
                 function removeExisting() {
-                    if (!confirm('Remove ' + existing.manifest.name + '?')) { return; }
-                    var data = category === 'skill' && confirm('Also delete ' + existing.manifest.name + '\'s settings and saved data? Choose Cancel to keep them in case you install it again.');
-                    return action('DELETE', '/api/' + KIND[category] + '?id=' + encodeURIComponent(existing.id) + (data ? '&data=1' : ''));
+                    // Saved data stays unless asked, in case it is installed again.
+                    return ask({ title: 'Remove ' + existing.manifest.name + '?', check: isSkill ? 'Also delete its settings and saved data' : null,
+                        cancel: 'Keep', ok: 'Remove', danger: true }).then(function (answer) {
+                        if (answer) { return action('DELETE', '/api/' + KIND[category] + '?id=' + encodeURIComponent(existing.id) + (answer.checked ? '&data=1' : '')); }
+                    });
                 }
                 var install = button(actions, remove ? 'Remove' : existing ? 'Update' : 'Install', function () {
                     if (remove) { return removeExisting(); }
@@ -646,8 +649,8 @@
                 });
         }
         function addSource() {
-            return options.prompt({ title: 'Add storefront', placeholder: 'https://github.com/ZaneThePython/Astra', hint: 'A store link or a GitHub link' })
-                .then(function (value) { if (value) { return action('POST', '/api/store/sources', { url: value }); } });
+            return ask({ title: 'Add storefront', text: 'A store link or a GitHub link', input: { placeholder: 'https://github.com/ZaneThePython/Astra', label: 'Storefront link' }, ok: 'Add' })
+                .then(function (answer) { if (answer) { return action('POST', '/api/store/sources', { url: answer.value }); } });
         }
         // After a theme is applied: if it links its own voice that Jibo is not using yet, ask once per theme version.
         function offerThemeVoice(themeId) {
@@ -669,11 +672,12 @@
         }
         function closeDetails() { $('#theme-details').hidden = true; if (opener && document.body.contains(opener)) { opener.focus(); } }
         function setupDialog(selector, closeDialog) {
-            $(selector).addEventListener('click', function (event) { if (event.target === $(selector)) { closeDialog(); } });
+            // Full pages have no backdrop to tap; popups close from theirs.
+            $(selector).addEventListener('click', function (event) { if (event.target === $(selector) && !/full-page/.test($(selector).className)) { closeDialog(); } });
             $(selector).addEventListener('keydown', function (event) {
                 if (event.key === 'Escape') { closeDialog(); }
                 if (event.key === 'Tab') {
-                    var focusable = $(selector).querySelectorAll('button, a[href]');
+                    var focusable = $(selector).querySelectorAll('button:not([hidden]), a[href], input, select');
                     var first = focusable[0], last = focusable[focusable.length - 1];
                     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
                     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
@@ -682,6 +686,7 @@
         }
         setupDialog('#theme-details', closeDetails);
         setupDialog('#store-management', closeManagement);
+        setupDialog('#skill-settings', function () { $('#skill-settings-close').onclick(); });
         return { loadStore: loadStore, refreshStore: refreshStore, upload: upload, addSource: addSource, closeDetails: closeDetails };
     }
     window.BEaconThemes = { create: create, markdown: markdown };
