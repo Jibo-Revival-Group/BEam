@@ -723,7 +723,9 @@ class ProcessCloudState extends exports.State {
                         this.nimbus.log.warn(`Error while waiting for race condition to pass:`, e);
                     }
                 }
-                let successfulStop = true;
+                // Still loading: stop() drops the load, and then the play promise never settles. Waiting for it here
+                // would hold this state, and every later spoken reply, until Be restarts.
+                let successfulStop = !!this._thinkingPlaybackInstance.instance;
                 try {
                     yield this._thinkingPlaybackInstance.stop();
                 }
