@@ -36,12 +36,13 @@ module.exports = function (blackboard, notepad, result, emitter) {
                                 blackboard.timer.start();
                                 return succeed();
                             }
-                            picker.pick(function (choice) {
+                            // Settings › New Wi-Fi's list and keyboard; falls back to picker.pick when BEam can't show them.
+                            require('./be-wifi').pick(function (choice) {
                                 notepad.ssid = choice.ssid;
                                 notepad.password = choice.password;
                                 blackboard.timer.start();
                                 succeed();
-                            });
+                            }, notepad.log);
                         });
                     }
                 }

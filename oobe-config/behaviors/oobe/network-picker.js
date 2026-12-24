@@ -197,4 +197,4 @@ function pick(callback) {
     searching();
 }
 
-module.exports = { pick: pick, current: current, press: press, keyText: keyText, MIN: MIN, MAX: MAX };
+module.exports = { pick: pick, scan: scan, current: current, press: press, keyText: keyText, MIN: MIN, MAX: MAX };
