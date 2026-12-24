@@ -259,6 +259,8 @@ const saved = () => JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
 const speech = act => { const jcp = act.action.config.jcp; return (jcp.children || [jcp]).map(c => c.config.play.esml).join(' '); };
 let offline;
 // "Hey Jibo" + what the recognizer hears -> what Jibo says (the n-th launch from now, for replies that take two).
+// The modules with the sentences and BEefy's engine.
+const loaded = () => Object.keys(require.cache).filter(id => /offline-mode\/(?:nlu|dispatch|matcher)/.test(id)), inMemory = () => loaded().length;
 const ask = (lines, n) => {
     const before = sent.length;
     say([].concat(lines));
@@ -283,9 +285,12 @@ Promise.all([
     process.env.OFFLINE_START_DELAY_MS = '1';
     process.env.OFFLINE_CHECK_MS = '1200';
     process.env.OFFLINE_RADIO_RETRY_MS = '50';
+    process.env.OFFLINE_WIFI_STATE = path.join(tmp, 'wifi');
+    fs.writeFileSync(process.env.OFFLINE_WIFI_STATE, 'up\n');
     // The first test version's Offline mode switch being on means local mode.
     ensureDir(path.dirname(settingsPath));
     fs.writeFileSync(settingsPath, JSON.stringify({ enabled: true }));
+    loaded().forEach(id => { delete require.cache[id]; });   // the tests above used them
     offline = require(path.join(DIR, 'index.js'));
     assert.strictEqual(offline.mode(), 'local', 'old Offline mode on -> local');
     fs.writeFileSync(settingsPath, JSON.stringify({ speech: 'jibo' }));
@@ -316,7 +321,10 @@ Promise.all([
     fs.renameSync(path.join(tmp, 'asr', 'gone'), path.join(tmp, 'asr', 'model'));
     assert.strictEqual(offline.mode(), '5x1');
     return offline.setMode('airplane').then(() => assert.fail('must reject'), err => assert.strictEqual(err.status, 400));
-}).then(() => until(() => net5x1.health > 0, 'the background check in 5x1 mode', 3000)).then(() => offline.setMode('local')).then(s => {
+}).then(() => until(() => net5x1.health > 0, 'the background check in 5x1 mode', 3000)).then(() => offline.status()).then(s => {
+    assert.deepStrictEqual([s.running, inMemory()], [false, 0], 'nothing is loaded while 5x1 answers');
+    return offline.setMode('local');
+}).then(s => {
     assert.deepStrictEqual(Object.keys(s), ['mode', 'installed', 'running', 'outage', 'recent']);
     assert.deepStrictEqual([s.mode, s.installed, s.outage, offline.mode()], ['local', true, null, 'local']);
     assert.strictEqual(tokens, 1, 'local: jetstream only listens for "Hey Jibo" (HJ_Only), no cloud listen');
@@ -496,6 +504,30 @@ Promise.all([
     return jibo.jetstream.getCloudSkillResponse(sent[4].result.transID);
 }).then(action => {
     assert(/five ex one/.test(speech(action)));
+
+    // ---- in 5x1 mode local speech is only in memory while it may be needed (a "minute" is 1.2 s here) ----
+    net5x1.hub = 200;
+    return until(() => tokens === 0, 'recovery 3', 3000);
+}).then(() => {
+    assert(inMemory() > 0, 'still loaded right after 5x1 came back');
+    return until(() => inMemory() === 0, 'unloaded after half a minute', 3000);
+}).then(() => offline.status()).then(s => {
+    assert.strictEqual(s.running, false);
+    fs.writeFileSync(process.env.OFFLINE_WIFI_STATE, 'down\n');
+    return wait(900);
+}).then(() => {
+    assert.deepStrictEqual([offline.outage, inMemory()], [null, 0], 'Wi-Fi off for less than a minute');
+    return until(() => tokens === 1, 'loaded once Wi-Fi is off for a minute', 3000);
+}).then(() => {
+    assert.strictEqual(offline.outage, 'internet');
+    fs.writeFileSync(process.env.OFFLINE_WIFI_STATE, 'up\n');
+    return until(() => tokens === 0 && inMemory() === 0, 'unloaded after Wi-Fi is back', 4000);
+}).then(() => {
+    // One failed check is no outage, two are.
+    net5x1.hub = 502; net5x1.health = 0;
+    return until(() => net5x1.health === 1, 'a failed check', 3000).then(() => wait(60)).then(() => { assert.deepStrictEqual([offline.outage, inMemory()], [null, 0]); return until(() => tokens === 1, 'the second', 3000); });
+}).then(() => {
+    assert.strictEqual(offline.outage, 'servers');
     // Chosen during an outage: the outage is no longer the reason. And with the files gone, still never the cloud.
     return offline.setMode('local');
 }).then(s => {

@@ -130,7 +130,10 @@ function ask(heard, context, look, spoken) {
 function warm() {
     const steps = [() => { data = data || JSON.parse(text('data.json')); }, grammar.grammars, grammar.warm, () => { require('./engine'); }, load, () => require('./engine').$NativeCommandRegistry.Instance]
         .concat(['hello', 'what time is it', 'i like pizza', 'tell me a joke', 'how old are you', 'set a timer for five minutes', 'who was the first president'].map(t => () => { ask(t); }));
-    const next = () => { if (steps.length) { steps[0](); steps.shift(); setTimeout(next, 10); } };
+    const next = () => { if (steps.length && !closed) { steps[0](); steps.shift(); setTimeout(next, 10); } };
     next();
 }
-module.exports = { answer: answer, notUnderstood: notUnderstood, warm: warm, choose: pick };
+let closed = false;
+/** Before the module is dropped from memory: a warm() still going would load the engine again. */
+function close() { closed = true; if (mims !== null) { fs.closeSync(mims); mims = null; } }
+module.exports = { close: close, answer: answer, notUnderstood: notUnderstood, warm: warm, choose: pick };

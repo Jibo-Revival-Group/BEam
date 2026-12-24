@@ -2,8 +2,9 @@
 // Local mode: after "Hey Jibo" the turn is understood on the robot (Vosk with a closed command grammar, then matcher.js +
 // dispatch.js) and never sent to the 5x1 servers; what needs the web is looked up from here (web.js). That happens always
 // in local mode (BEacon's 5x1 / local switch, setMode), and in 5x1 mode (the default) while Jibo has no internet or 5x1
-// can't be reached: a background check, or a cloud turn that fails or gets no answer (that turn is then heard again from
-// the recognizer's recording). The recognizer stays resident so it is ready for that.
+// can't be reached. In 5x1 mode the recognizer and its data are only in memory for that: tick() loads them when 5x1 fails two
+// checks or the Wi-Fi is off for a minute, and unloads them once 5x1 has answered for half a minute. While they are loaded,
+// a cloud turn that fails or gets no answer is heard again from the recognizer's recording.
 //
 // How a turn is branched: jetstream's hotword mode is held at HJ_Only, so jetstream still detects "Hey Jibo" (hjHeard)
 // but opens no cloud listen; this module listens instead and then emits what jetstream and SSM would have emitted for
@@ -22,7 +23,8 @@ function create() {
     let outage = null, noticeDue = false, checkTimer = null, watch = null;   // outage: null | 'internet' | 'servers'
     const pendingActions = {}, recent = [];   // offline SKILL_ACTIONs by transID; the last turns (for checks over CDP)
     const NO_START_MS = 3000, NO_ANSWER_MS = 15000;   // a cloud turn that hasn't connected / answered by then is heard here
-    const CHECK_MS = Number(process.env.OFFLINE_CHECK_MS) || 60000;   // background check; every CHECK_MS / 6 during an outage
+    const CHECK_MS = Number(process.env.OFFLINE_CHECK_MS) || 60000;   // is 5x1 up? Every CHECK_MS / 6 while in doubt
+    let askedAt = 0, failures = 0, upSince = 0, wifiOffSince = 0;
     const NOTICE = { internet: 'I\u2019m not connected to the internet.', servers: 'I can\u2019t reach the five ex one servers.' };
     const NOTICES = ['Oh, and by the way, I had to process what you said locally, because ', 'By the way, I switched to local mode, because ',
         'Just so you know, I worked that one out on my own, because '];
@@ -48,9 +50,21 @@ function create() {
         if (!data) {
             data = JSON.parse(fs.readFileSync(DATA, 'utf8'));
             matcher = require('./matcher').create(data.rows, data.strip);
-            matcher.warm(() => require('./nlu').warm());
+            const mine = data;
+            matcher.warm(() => { if (data === mine) { require('./nlu').warm(); } });   // not if unloaded meanwhile
         }
         return data;
+    }
+    // Gives the memory back: the recognizer's, and the sentences and BEefy's engine in Be.
+    function unload() {
+        log('5x1 is back: local speech unloaded');
+        const proc = helper;
+        helper = data = matcher = null;
+        if (proc) { proc.kill(); }
+        require('./nlu').close();
+        const mine = id => id.indexOf(__dirname + path.sep) === 0 && id !== __filename;
+        Object.keys(require.cache).filter(mine).forEach(id => { delete require.cache[id]; });
+        module.children = module.children.filter(m => !mine(m.id));
     }
     // Vosk grammars: every command sentence, and the answers to a yes/no question; anything else becomes [unk].
     function grammarFiles() {
@@ -76,7 +90,7 @@ function create() {
             while ((i = buffer.indexOf('\n')) >= 0) {
                 const line = buffer.slice(0, i); buffer = buffer.slice(i + 1);
                 let msg; try { msg = JSON.parse(line); } catch (err) { continue; }
-                if (msg.event === 'ready') { helper.ready = true; log('recognizer ready'); }
+                if (msg.event === 'ready') { helper.ready = true; log('recognizer ready'); apply(); }
                 else if (msg.event === 'sos') { try { jibo.jetstream.events.sos.emit(); } catch (err) { /* only for the listening animation */ } }
                 else if (msg.event === 'result' && inFlight) { const done = inFlight; inFlight = null; done(msg); }
             }
@@ -87,7 +101,7 @@ function create() {
             if (helper === proc) { helper = null; }
             if (inFlight) { const done = inFlight; inFlight = null; done({ annotation: 'FAILED', vosk: {} }); }
             log('recognizer exited', code);
-            clearTimeout(restartTimer); restartTimer = setTimeout(startHelper, 5000);
+            clearTimeout(restartTimer); restartTimer = setTimeout(() => { if (data) { startHelper(); } }, 5000);
         });
         proc.on('error', err => log('recognizer failed to start:', err.message));
     }
@@ -344,6 +358,27 @@ function create() {
             req.on('error', () => done(0));
         });
     }
+    function wifi() { try { return !/down|dormant/.test(fs.readFileSync(process.env.OFFLINE_WIFI_STATE || '/sys/class/net/wlan0/operstate', 'utf8')); } catch (err) { return true; } }
+    // 5x1 mode, every CHECK_MS / 6: decides when local speech is loaded and unloaded (see the top).
+    function tick() {
+        const now = Date.now();
+        if (!wifi()) {
+            wifiOffSince = wifiOffSince || now; upSince = 0;
+            if (now - wifiOffSince > CHECK_MS) { setOutage('internet'); }
+            return again();
+        }
+        wifiOffSince = 0;
+        if (!data && !failures && now - askedAt < CHECK_MS) { return again(); }
+        askedAt = now;
+        check().then(reason => {
+            if (forced()) { return; }
+            failures = reason ? failures + 1 : 0;
+            upSince = reason ? 0 : upSince || now;
+            if (!reason && outage || reason && (outage || failures > 1)) { setOutage(reason); }
+            if (data && !reason && now - upSince > CHECK_MS / 2 && !busy && !(watch && !watch.taken) && !inFlight) { unload(); }
+        }).catch(err => log('check failed:', err && err.stack || err)).then(again);
+    }
+    function again() { clearTimeout(checkTimer); if (!forced()) { checkTimer = setTimeout(tick, CHECK_MS / 6); } }
     function setOutage(reason) {
         if (forced()) { reason = null; }   // switched to local mode meanwhile
         if (reason !== outage) { log(reason ? 'no 5x1 (' + reason + '): local speech on' : '5x1 answers again'); }
@@ -432,12 +467,12 @@ function create() {
 
     function apply() {
         if (!jibo) { return; }
-        const js = jibo.jetstream, ready = installed(), local = forced() || ready && !!outage;
-        if (ready) { load(); startHelper(); }
+        const js = jibo.jetstream;
+        if (installed() && (forced() || outage)) { load(); startHelper(); }
+        // During an outage turns move here once the recognizer is ready.
+        const local = forced() || !!outage && !!(helper && helper.ready);
         if (local && !hotwordToken) { hotwordToken = js.setHotwordMode(js.types.HotwordListenMode.HJ_Only); log('on: turns stay on the robot'); }
         if (!local && hotwordToken) { hotwordToken.release(); hotwordToken = null; log('off: turns go to the 5x1 servers'); }
-        clearTimeout(checkTimer);
-        if (ready && !forced()) { checkTimer = setTimeout(() => check().then(setOutage), outage ? CHECK_MS / 6 : CHECK_MS); }
     }
     function status() {
         return Promise.resolve({ mode: mode(), installed: installed(), running: !!(helper && helper.ready), outage: outage, recent: recent });
@@ -450,8 +485,7 @@ function create() {
             try {
                 hook();
                 leaveAirplaneMode();
-                // Loading ~100k sentences is heavy: not while Jibo boots, unless turns are local from the start.
-                if (forced()) { apply(); } else { setTimeout(apply, Number(process.env.OFFLINE_START_DELAY_MS) || 30000); }
+                if (forced()) { apply(); } else { setTimeout(again, Number(process.env.OFFLINE_START_DELAY_MS) || 30000); }
             } catch (err) { log('could not start:', err && err.stack || err); }
         },
         /** '5x1' (the default) or 'local'. */
@@ -464,7 +498,9 @@ function create() {
             return Promise.resolve().then(() => {
                 save({ speech: next === 'local' ? 'jibo' : 'cloud' });
                 if (next === 'local') { outage = null; noticeDue = false; }
+                askedAt = failures = upSince = wifiOffSince = 0;
                 apply();
+                again();
                 return status();
             });
         },
