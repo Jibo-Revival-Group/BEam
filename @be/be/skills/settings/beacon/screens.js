@@ -236,7 +236,32 @@ module.exports = app => {
                 m.canSetOwner && { icon: 'key', label: 'Make owner', value: 'In charge of Jibo', tap: confirm({ section: 'people', side: { person: m }, title: 'Make ' + name + ' the owner?', text: 'There is one owner. The owner\u2019s home also sets Jibo\u2019s town and weather.', yes: 'Make owner', run: () => app.api('POST', 'people/owner', { id: id }).then(d => app.keep(d)) }) },
                 m.canRemove && { icon: 'close', label: 'Remove', value: 'From his Loop', tap: confirm({ section: 'jibo', side: { person: m }, title: 'Remove ' + name + '?', text: 'Jibo forgets their face, voice, photo and birthday.', yes: 'Remove', no: 'Keep', run: () => app.api('DELETE', 'people?id=' + encodeURIComponent(id)).then(d => app.keep(d)), then: () => app.back(2) }) }]);
         }),
-        photo: id => app.people().then(people => { const m = person(people, id); return p.link('people', app.link('people'), back, nameOf(m) + '\u2019s photo', 'Scan this to pick a photo on your phone.', m.hasPhoto ? [{ label: 'Clear photo', dark: true, tap: () => app.save(() => app.api('DELETE', 'people/photo?id=' + encodeURIComponent(id)).then(d => app.keep(d)), back) }] : []); }),
+        // Taking one and clearing it each need a second screen: a double tap on Photo must not clear it.
+        photo: id => app.people().then(people => {
+            const m = person(people, id), name = nameOf(m);
+            return p.cards('people', name + '\u2019s photo', back, [
+                { icon: 'videocam', label: 'Take one', value: 'With Jibo\u2019s camera', tap: () => { if (jibo.privacyController && jibo.privacyController.enabled) { app.ui.toast('Privacy Mode is on, so Jibo can\u2019t use his camera.'); } else { app.go('camera', id); } } },
+                { icon: 'smartphone', label: 'From a phone', value: 'Pick a picture', tap: go('photo-link', id) },
+                m.hasPhoto && { person: m, label: 'Clear', value: 'Back to a letter', tap: confirm({ section: 'jibo', side: { person: m }, title: 'Clear ' + name + '\u2019s photo?', text: '', yes: 'Clear', no: 'Keep', run: () => app.api('DELETE', 'people/photo?id=' + encodeURIComponent(id)).then(d => app.keep(d)), then: () => app.back(2) }) }]);
+        }),
+        'photo-link': id => app.people().then(people => p.link('people', app.link('people'), back, nameOf(person(people, id)) + '\u2019s photo', 'Scan this to pick a photo on your phone.')),
+        camera: id => app.people().then(people => {
+            const name = nameOf(person(people, id)), nodes = p.head(name + '\u2019s photo', back); let left = 0;
+            const words = { x: 60, y: 610, w: 760, h: 80, paint: ctx => ui.text(ctx, 'Put your face in the middle.', 0, 10, { size: 46, width: 760, bold: false }) };
+            const shoot = { x: 880, y: 260, w: 340, h: 200, tap: () => { if (!left) { left = 3; count(); } }, paint: (ctx, w, h) => { ui.fill(ctx, w, h, 48, '#FFFFFF'); ui.text(ctx, left || 'Take photo', w / 2, left ? 36 : 68, { size: left ? 120 : 56, width: w - 40, center: true, color: p.COLORS.people[1] }); } };
+            // Three seconds to step back from the screen.
+            const screen = { color: p.COLORS.people[1], nodes: nodes.concat(words, shoot), back: back, finder: { x: 60, y: 160, width: 760, height: 428, camera: 1 } };
+            const count = () => { shoot.repaint(); setTimeout(() => {
+                if (app.closed || screen.gone) { return; } if (--left) { count(); return; }
+                app.snap().then(shot => { if (!app.closed && !screen.gone) { app.swap('shot', { id: id, shot: shot }); } }, err => { if (!app.closed && !screen.gone) { shoot.repaint(); app.ui.toast(err.message); } });
+            }, 1000); };
+            return screen;
+        }),
+        shot: a => app.people().then(people => {
+            const c = p.COLORS.people, picture = { x: 60, y: 160, w: 500, h: 500, paint: ctx => ui.picture(ctx, a.shot, 0, 0, 500, 500, 250) };
+            const use = () => app.save(() => app.api('PUT', 'people/photo?id=' + encodeURIComponent(a.id), new Buffer(a.shot.toDataURL('image/jpeg', 0.9).split(',')[1], 'base64')).then(d => app.keep(d)), () => app.back(2));
+            return { color: c[1], back: back, nodes: p.head(nameOf(person(people, a.id)) + '\u2019s photo', back).concat(picture, p.button('Use it', { x: 660, y: 270, w: 480, h: 120, tap: use }), p.button('Try again', { x: 660, y: 420, w: 480, h: 120, look: 'dark', tap: () => app.swap('camera', a.id) })) };
+        }),
         learn: id => app.people().then(people => { const m = person(people, id); return p.ask('people', { icon: 'face' }, back, 'Teach him ' + nameOf(m) + '\u2019s face and voice?', nameOf(m) + ' looks at Jibo and says a few things. It takes a couple of minutes.', [
             { label: 'Start', tap: () => app.launch('@be/introductions', { nlu: { intent: 'enrollment', entities: { domain: 'introductions', loopMemberReferent: id, enrollmentType: 'all' } } }) }, { label: 'Later', dark: true, tap: back }]); }),
         birthday: id => app.people().then(people => {

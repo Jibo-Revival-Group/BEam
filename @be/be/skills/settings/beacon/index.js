@@ -12,8 +12,8 @@ const PORT = Number(process.env.BEACON_PORT) || 8123, KEEP = 30, FRESH = 60000, 
 
 function request(method, path, body) {
     return new Promise((resolve, reject) => {
-        const data = body === undefined ? null : JSON.stringify(body);
-        const req = http.request({ host: '127.0.0.1', port: PORT, method: method, path: path, headers: data ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) } : {} }, res => {
+        const jpeg = Buffer.isBuffer(body), data = body === undefined ? null : jpeg ? body : JSON.stringify(body);
+        const req = http.request({ host: '127.0.0.1', port: PORT, method: method, path: path, headers: data ? { 'Content-Type': jpeg ? 'image/jpeg' : 'application/json', 'Content-Length': Buffer.byteLength(data) } : {} }, res => {
             const chunks = []; res.on('data', c => chunks.push(c)); res.on('error', reject);
             res.on('end', () => resolve({ status: res.statusCode, type: res.headers['content-type'], body: Buffer.concat(chunks) }));
         });
@@ -51,6 +51,7 @@ class App {
                 small.getContext('2d').drawImage(image, 0, 0, small.width, small.height); resolve(small);
             }; image.onerror = () => { window.URL.revokeObjectURL(url); reject(new Error('bad picture')); }; image.src = url;
         }));
+        wait.catch(() => { delete this.pictures[path]; }); // tried again the next time it is shown
         this.order.push(path); if (this.order.length > KEEP) { delete this.pictures[this.order.shift()]; }
         return wait;
     }
@@ -64,12 +65,29 @@ class App {
     swap(name, arg) { this.stack[this.stack.length - 1] = { name: name, arg: arg }; this.open('in'); } // instead of this one
     back(steps) { if (this.stack.length <= (steps || 1)) { this.leave(); return; } this.stack.length -= steps || 1; this.open('back'); }
     refresh() { this.open(); }
+    // Jibo's live camera window is drawn over the screen by his media service, so it has to be switched off when leaving.
+    finder(box) {
+        if (!box && !this.finding) { return; } this.finding = !!box;
+        jibo.media.setViewfinder(!!box, box || {}, err => { if (err) { this.log.warn('BEacon camera window', err); } });
+    }
+    // A square photo from the middle of what Jibo sees; nothing is kept in his gallery.
+    snap() {
+        jibo.sound.play('Shutter_01');
+        return new Promise((resolve, reject) => jibo.media.takePhoto((err, taken) => {
+            const failed = () => reject(new Error('Jibo couldn\u2019t take a photo. Try again.')); if (err || !taken) { failed(); return; }
+            const image = new window.Image(); image.onerror = failed; image.src = taken.url;
+            image.onload = () => {
+                const c = document.createElement('canvas'), side = Math.min(image.width, image.height); c.width = c.height = 384;
+                c.getContext('2d').drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 384, 384); resolve(c);
+            };
+        }));
+    }
     remember() { const top = this.stack[this.stack.length - 1]; if (top && this.ui.screen) { top.start = this.ui.screen.to; } }
     open(how) {
         const top = this.stack[this.stack.length - 1], token = ++this.token, slow = setTimeout(() => { if (token === this.token) { this.ui.toast('One moment\u2026', 60000); } }, 400);
         const done = () => { clearTimeout(slow); if (token !== this.token || this.closed) { return false; } this.ui.toast(); return true; };
         return Promise.resolve().then(() => this.screens[top.name](top.arg)).then(screen => {
-            if (!done()) { return; } if (how) { screen.start = top.start || 0; } screen.back = screen.back || (() => this.back()); this.ui.show(screen, how);
+            if (!done()) { return; } if (how) { screen.start = top.start || 0; } screen.back = screen.back || (() => this.back()); this.ui.show(screen, how); this.finder(screen.finder);
         }).catch(err => {
             if (!done()) { return; } this.log.warn('BEacon screen ' + top.name, err);
             if (how === 'in' && this.stack.length > 1) { this.stack.pop(); }
@@ -95,6 +113,6 @@ class App {
     }
     launch(skill, options) { this.host.redirect(skill, options || {}); }
     leave() { if (!this.closed && !this.left) { this.left = true; this.host.leave(); } }
-    close() { this.closed = true; this.ui.close(); }
+    close() { this.closed = true; this.finder(null); this.ui.close(); }
 }
 module.exports = App;

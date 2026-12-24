@@ -11,6 +11,7 @@
  */
 
 const fs = require('fs');
+const path = require('path');
 const paths = require('./paths');
 
 const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
@@ -106,7 +107,8 @@ function mapMember (looper) {
             voice: !!(enrolled.voice)
         },
         hasPhoto: !!photo,
-        photoUrl: photo ? ('/api/people/photo?id=' + encodeURIComponent(id)) : null,
+        // v changes with the photo, so nobody keeps showing the old one.
+        photoUrl: photo ? ('/api/people/photo?id=' + encodeURIComponent(id) + '&v=' + encodeURIComponent(path.basename(photo))) : null,
         canEdit: canEditMember(looper),
         canRemove: canRemoveMember(looper),
         canSetOwner: canSetOwner(looper),

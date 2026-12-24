@@ -72,6 +72,8 @@ Jibo's other screens keep their original design.
 - `screens.js`: one function per screen. `parts.js`: cards, split screens, number pad, wheels. `ui.js`: drawing and touches.
 - `qr.js`: the QR codes. They link straight to a page at Jibo's own address: `#store`, `#people`, `#reports/<person id>`,
   `#group-chat` (any section of More). Long links, keys, photos and files are finished on a phone this way.
+- A person's photo can be taken with Jibo's camera, picked on a phone, or cleared after a question.
+  Photos taken here go straight to the person and never into his gallery.
 - It closes after three minutes without a touch. Everything is saved as it is changed.
 - The password can be a six-number PIN chosen on Jibo, which the web page asks for too. Five wrong tries from one place
   (Jibo's screen, or one device) wait five minutes. A password with letters is typed on Jibo's keyboard instead.
