@@ -378,6 +378,16 @@ Promise.all([
 }).then(() => {
     assert.strictEqual(sent[4].message, 'global', 'a global the current skill handles');
     assert(/^volume/.test(sent[4].result.nlu.intent), sent[4].result.nlu.intent);
+    // An answer to Jibo's own greeting goes back to the greeting; no second greeting starts from it.
+    say(['hi', '[unk] great', 'not great']);
+    const answerTo = rule => jibo.jetstream.startLocalTurn({ nluRules: [rule, 'globals/gui_nav'] }).then(req => req.promise).then(t => [t.result.nlu.intent, t.result.match.rule]);
+    return answerTo('greetings/proactive_general_statement').then(r => {
+        assert.deepStrictEqual(r, ['returned', 'greetings/proactive_general_statement']);
+        return answerTo('greetings/proactive_general_question');
+    });
+}).then(r => {
+    assert.deepStrictEqual(r, ['bad', 'greetings/proactive_general_question'], 'heard again with any words');
+    assert.strictEqual(sent.length, 5);
     return offline.status();
 }).then(s => {
     assert.strictEqual(s.recent.length, 5);

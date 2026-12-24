@@ -48,7 +48,7 @@ questions about Jibo or his household need no web: BEefy's engine works them out
 
 1. While it's on, `offline-mode/index.js` holds jetstream's hotword mode at `HJ_Only`: jetstream still hears
    "Hey Jibo" but opens no cloud listen. (Idle resets hotword modes whenever it comes back; the module takes it again.)
-2. On `hjHeard` it asks the resident recognizer (`offline-asr`, Vosk small-en-us 0.15 with this grammar) to listen
+2. On `hjHeard` it asks the recognizer (`offline-asr`, Vosk small-en-us 0.15 with this grammar) to listen
    on the mic (`MediaIn`, after echo cancellation; it keeps 0.15 s from before the request).
 3. `matcher.js` picks the nearest command sentence (word edits, for/four and to/two/too alike, score >= 0.75, no
    tie between different outcomes, nothing with `[unk]`). Polite and addressed forms ("hey jibo can you please ...
@@ -72,7 +72,7 @@ questions about Jibo or his household need no web: BEefy's engine works them out
 `ld-linux-armhf.so.3 libc.so.6 libm.so.6 libstdc++.so.6 libgcc_s.so.1 libatomic.so.1` from
 `/usr/arm-linux-gnueabihf/lib`, plus `libvosk.so` from the Vosk 0.3.45 armv7l release: Vosk needs a newer glibc than
 Jibo's 2.20, so it runs under that loader), `model/` (vosk-model-small-en-us-0.15 unpacked). The recognizer
-stays resident (it is needed for the automatic fallback); without `bin/` and `model/` local mode can't be chosen and turns go to
+is only in memory in local mode, or while 5x1 fails two checks or the Wi-Fi is off for a minute (gone again after 30 s of 5x1 answering); without `bin/` and `model/` local mode can't be chosen and turns go to
 the cloud (if they vanish while it is chosen, Jibo says so instead).
 
 Second listen, measured on this project's x86 host (84 spoken questions, 2.9 s each): about 0.6 s for the first question,

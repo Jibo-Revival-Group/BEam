@@ -311,10 +311,20 @@ function create() {
             const yesno = rules.some(r => /yes_no/.test(r));
             // Other follow-ups (menus, settings, volume...) hear the command list: the skill gets no-input, and a command
             // said there ("louder", "stop", "what time is it") runs as if said after "Hey Jibo".
+            const greeting = rules.some(r => /^greetings\//.test(r));
             listen(yesno ? 'yesno' : 'commands').then(msg => {
+                // What people answer Jibo's own greeting with ("not great") is mostly no command: heard again with any words.
+                const said = (msg.vosk && msg.vosk.text) || '', exact = matcher.match(said);
+                return greeting && said && !msg.annotation && !(exact && exact.score === 1) ? listen('open', 'again') : msg;
+            }).then(msg => {
                 if (msg.annotation === 'CANCELED') { return; }
                 js.events.eos.emit();
                 const text = (msg.vosk && msg.vosk.text) || '';
+                if (greeting && text && !msg.annotation) {
+                    const reply = require('./nlu').followUp(text, rules, context);
+                    log('heard', JSON.stringify(text), 'for the greeting ->', reply.nlu.intent);
+                    if (reply.nlu.rules.indexOf('globals/global_commands_launch') < 0) { return finish(js.types.TurnResultType.SUCCEEDED, reply); }
+                }
                 finish(js.types.TurnResultType.SUCCEEDED, yesno && dispatch.localReply(text, rules) || noInput(rules));
                 if (!yesno && text && !msg.annotation && matcher.match(text)) { answer({ text: text }, nextTransID()); }
             });

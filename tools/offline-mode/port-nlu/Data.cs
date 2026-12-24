@@ -171,7 +171,7 @@ internal static class Data
         foreach (var g in grammars.Values.Cast<object>())
         {
             var name = (string)g.Get("Name")!;
-            if ((name.EndsWith("/launch") || name.StartsWith("globals/")) && Find(g, "TopRule") is { } top) launch[name] = Rule(g, "TopRule", top);
+            if ((name.EndsWith("/launch") || name.StartsWith("globals/") || name.StartsWith("greetings/")) && Find(g, "TopRule") is { } top) launch[name] = Rule(g, "TopRule", top);
         }
         while (open.TryDequeue(out var next)) rules[next.At] = Node(next.Grammar, next.Node);
         return new JsonObject

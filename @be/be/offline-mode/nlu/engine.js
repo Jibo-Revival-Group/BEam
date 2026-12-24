@@ -8340,7 +8340,7 @@ entities.set($B.JsonElement_GetString($B.JsonElement_GetProperty(stem.Constraint
 }
 }
 let $14;
-return new $NativeParseResult().ctor0(resultIntent, resultSkill, $NativeGrammar.StringValue(entities, 'domain'), (((rules != null && ($14 = $B.IReadOnlyCollection_Count(rules), ($14 != null && $14 > 0)))) ? rules : ['launch']), $NativeGrammar.StringValue(best.Values, 'priority'), entities);
+return new $NativeParseResult().ctor0(resultIntent, resultSkill, $NativeGrammar.StringValue(entities, 'domain'), (launch ? (((rules != null && ($14 = $B.IReadOnlyCollection_Count(rules), ($14 != null && $14 > 0)))) ? rules : ['launch']) : [bestGrammar.Name]), $NativeGrammar.StringValue(best.Values, 'priority'), entities);
 };
 $NativeGrammar.Resolve = function (intent, entities) {
 return $NativeCommandRegistry.Instance.Resolve(new $NativeParseResult().ctor0(intent, null, null, ['launch'], null, entities));
@@ -10411,7 +10411,7 @@ listenMatch = { intent: outboundIntent, rule: (($30 = $B.Enumerable_FirstOrDefau
 } else { if (shouldEmitCloudSpeak) {
 let $31, $32, $33, $34;
 listenMatch = { intent: outboundIntent, rule: (($31 = $B.Enumerable_FirstOrDefault(outboundRules)) != null ? $31 : $B.String_Empty), score: 0.95, skillID: '@be/nimbus', onRobot: false, launch: true, cloudSkill: ($B.String_IsNullOrWhiteSpace(cloudSkill) ? 'chitchat-skill' : cloudSkill), skipSurprises: (((isReportSkillLaunch || ($32 = plan.IntentName, (($32 === 'weather' || $32 === 'news') || $32 === 'calendar'))) || ((($33 = plan.IntentName) == null ? null : $B.String_StartsWith($33, 'commute', 4)) == true)) || ((($34 = plan.IntentName) == null ? null : $B.String_StartsWith($34, 'personal_report', 4)) == true)) };
-} else { if (((isStopCommand || isUnmatchedLaunch) || isSkillListenIntent && !$SkillListenOwnership.IsSkillOwnedListen_1(turn))) {
+} else { if ((((isStopCommand || isUnmatchedLaunch) || nativeContextual && $B.Enumerable_Contains(nativeParse.Rules, 'globals/global_commands_launch')) || isSkillListenIntent && !$SkillListenOwnership.IsSkillOwnedListen_1(turn))) {
 listenMatch = null;
 } else {
 let $35;

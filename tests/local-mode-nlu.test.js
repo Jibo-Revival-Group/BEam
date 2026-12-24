@@ -19,4 +19,10 @@ let before = null;
 const count = { a: 0, b: 0, c: 0 };
 for (let i = 0; i < 600; i++) { const x = pick(['a', 'b', 'c'], y => y === 'a' ? 10 : 1); assert.notStrictEqual(x, before); count[before = x]++; }
 assert(count.a > count.b && count.a > count.c && count.b && count.c, JSON.stringify(count));
+// The answer to Jibo's own greeting is the greeting's, by the rule that heard it; a robot command stays the robot's.
+[['proactive_general_statement', 'hi', 'returned'], ['proactive_general_question', 'not great', 'bad'], ['proactive_morning_question', 'hi', 'returned'], ['greetings_hello', 'hi', 'hello']].forEach(c => {
+    const rule = 'greetings/' + c[0], r = require('../@be/be/offline-mode/nlu').followUp(c[1], [rule, 'globals/gui_nav', 'globals/mim_repeat'], {});
+    require('assert').deepStrictEqual([r.nlu.intent, r.nlu.rules, r.match.rule, r.match.skillID], [c[2], [rule], rule, null]);
+});
+require('assert').deepStrictEqual(require('../@be/be/offline-mode/nlu').followUp('stop', ['greetings/proactive_general_question'], {}).nlu.rules, ['globals/global_commands_launch']);
 console.log('local-mode-nlu: ok (' + (fixture.onList.length + fixture.offList.length + fixture.household.length) + ' replies like BEefy\'s)');

@@ -107,12 +107,15 @@ function notUnderstood(heard, spoken) {
     const r = ask('purple monkey dishwasher', null, null, spoken);
     return JSON.parse(JSON.stringify(r).split('purple monkey dishwasher').join(JSON.stringify(heard).slice(1, -1)));
 }
-function ask(heard, context, look, spoken) {
+/** What someone says while a skill of Jibo's listens, by that skill's own rules -> the LISTEN data BEefy sends the skill. */
+function followUp(heard, rules, context) { return ask(heard, context, null, false, rules.concat('globals/global_commands_launch')).listen; }
+function ask(heard, context, look, spoken, skillRules) {
     load();
     wanted = settings = null; requests = []; find = look;
     const s = session(), e = require('./engine'), id = 'tid-local';
     s.TurnState.TransId = id; s.TurnState.ContextPayload = JSON.stringify(context || {});
     if (spoken) { s.TurnState.ListenRules = ['globals/global_commands_launch']; }   // BEefy speaks it when the listen was no launch
+    if (skillRules) { s.TurnState.ListenHotphrase = false; s.TurnState.ListenRules = skillRules; }
     const envelope = Object.assign(new e.$WebSocketMessageEnvelope().ctor0(), { Text: JSON.stringify({ type: 'CLIENT_ASR', transID: id, data: { text: heard } }) });
     const out = { listen: null, action: null };
     service.FinalizeTurnAsync(s, envelope, 'CLIENT_ASR', false, null, false).forEach(r => {
@@ -136,4 +139,4 @@ function warm() {
 let closed = false;
 /** Before the module is dropped from memory: a warm() still going would load the engine again. */
 function close() { closed = true; if (mims !== null) { fs.closeSync(mims); mims = null; } }
-module.exports = { close: close, answer: answer, notUnderstood: notUnderstood, warm: warm, choose: pick };
+module.exports = { close: close, answer: answer, followUp: followUp, notUnderstood: notUnderstood, warm: warm, choose: pick };
