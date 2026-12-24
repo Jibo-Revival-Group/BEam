@@ -83,7 +83,7 @@ assert.ok(typeof picker.scan === 'function', 'network-picker shares its scan');
 
 run(['hunter22'], function (list) { list.emit('pickNetwork', { index: 0 }); }, function (result, keyboard, face, doc, list) {
     assert.deepStrictEqual(result, { ssid: 'Home', password: 'hunter22' }, 'secured network: password from the keyboard');
-    assert.deepStrictEqual(keyboard.calls[0], { prompt: 'Password for Home', placeholder: 'Password', min: 8, max: 63 }, 'Settings\' prompt');
+    assert.deepStrictEqual(keyboard.calls[0], { prompt: 'Password for Home', placeholder: 'Password', min: 8, max: 63, words: false }, 'Settings\' prompt');
     assert.strictEqual(face.inits, 1, 'face attached once');
     assert.strictEqual(doc.body.children.length, 1);
     assert.strictEqual(face.view.parentNode.style.display, 'none', 'layer hidden after picking');
