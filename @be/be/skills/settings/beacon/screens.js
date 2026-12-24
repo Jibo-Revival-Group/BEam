@@ -5,6 +5,7 @@ const password = require('../../../beacon/lib/password');
 const art = require('../../main-menu/menu-art');
 const ui = require('./ui');
 const p = require('./parts');
+const modeScreen = require('./mode');
 
 const TOPICS = { general: 'Top Stories', world: 'World', nation: 'U.S.', business: 'Business', technology: 'Technology', entertainment: 'Entertainment', science: 'Science', sports: 'Sports', health: 'Health' };
 const MODES = [['driving', 'Car', 'directions-car'], ['bicycling', 'Bike', 'directions-bike'], ['walking', 'Walk', 'directions-walk']];
@@ -127,7 +128,7 @@ module.exports = app => {
             const know = app.state.home || (app.state.home = {}), at = app.token, asked = app.asked === at; let changed = false;
             if (!asked) {
                 const learn = (key, work) => work.then(d => { changed = changed || JSON.stringify(know[key]) !== JSON.stringify(d); know[key] = d; }, () => {}), show = () => { if (changed && app.token === at && !app.closed && !app.ui.press) { changed = false; app.asked = at + 1; app.refresh(); } };
-                Promise.all([learn('skills', app.get('skills/custom').then(d => ({ count: d.skills.length, last: d.skills.slice(-2).map(x => ({ id: x.id, colors: colorsOf(x.manifest) })) }))), learn('wake', app.get('wake-time')), learn('plex', app.get('plex')), learn('ai', app.get('agent/settings'))]).then(show);
+                Promise.all([learn('skills', app.get('skills/custom').then(d => ({ count: d.skills.length, last: d.skills.slice(-2).map(x => ({ id: x.id, colors: colorsOf(x.manifest) })) }))), learn('wake', app.get('wake-time')), learn('mode', app.get('mode').then(d => d.mode)), learn('plex', app.get('plex')), learn('ai', app.get('agent/settings'))]).then(show);
                 learn('people', app.people().then(d => others(d).map(nameOf))).then(show);
             }
             return Promise.resolve([know.skills, know.wake, know.plex, know.ai]).then(r => {
@@ -144,8 +145,10 @@ module.exports = app => {
                     tile(2, 0, 1, 1, 'people', 'People', people ? people.length > 2 ? plural(people.length, 'person', 'people') : people.join(' and ') : '', 'group', go('people')),
                     tile(3, 0, 1, 1, 'jibo', 'Jibo', r[1] ? 'Up at ' + clock(r[1].time).slice(0, -3) : '', 'jibo', go('jibo')), tile(4, 0, 1, 1, 'reports', 'Reports', 'Weather, news', 'article', go('reports')),
                     tile(2, 1, 1, 1, 'music', 'Music', !r[2] ? '' : r[2].linked || r[2].server ? 'Plex' : 'Not set up', 'music-note', go('music')), tile(3, 1, 1, 1, 'chat', 'Chat', !r[3] ? '' : r[3].ready ? AIS[r[3].provider] : 'Not set up', 'chat-bubble', go('chat')),
-                    tile(4, 1, 1, 1, 'connect', 'Connect', 'Other devices', 'hub', go('connect')), tile(0, 2, 2, 1, 'privacy', 'Privacy', password.enabled() ? (password.isPin() ? 'PIN is on' : 'Password is on') : 'No PIN', 'lock', go('privacy')),
-                    tile(2, 2, 2, 1, 'privacy', 'On your phone', 'Photos, screen and more', 'smartphone', go('phone')), tile(4, 2, 1, 1, 'privacy', 'Close', '', 'close', () => app.leave())] };
+                    tile(4, 1, 1, 1, 'connect', 'Connect', 'Other devices', 'hub', go('connect')), tile(0, 2, 2, 1, know.mode === 'local' ? 'local' : 'cloud', '5x1 or Local', !know.mode ? '' : know.mode === 'local' ? 'Using Local' : 'Using 5x1', know.mode === 'local' ? 'home' : 'cloud', go('mode'), { extra: ctx => { // a small switch, set the way it is
+                        if (!know.mode) { return; } ctx.fillStyle = 'rgba(0,0,0,0.3)'; art.rounded(ctx, 336, 34, 118, 62, 31); ctx.fill(); ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(know.mode === 'local' ? 423 : 367, 65, 23, 0, 7); ctx.fill(); } }),
+                    tile(2, 2, 1, 1, 'privacy', 'Privacy', password.enabled() ? (password.isPin() ? 'PIN is on' : 'Password on') : 'No PIN', 'lock', go('privacy')),
+                    tile(3, 2, 1, 1, 'privacy', 'Phone', 'Photos, screen', 'smartphone', go('phone')), tile(4, 2, 1, 1, 'privacy', 'Close', '', 'close', () => app.leave())] };
             });
         },
         phone: () => p.link('privacy', app.link('status'), back, 'BEacon on your phone', 'Scan this on the same Wi-Fi as Jibo, or type ' + app.link('').replace(/^http:\/\/|\/#$/g, '') + '. The BEep app works too.'),
@@ -391,6 +394,9 @@ module.exports = app => {
             if (t.authUrl) { screen = p.link('connect', t.authUrl, back, 'Sign in to Tailscale', 'Scan this and sign in. This page moves on by itself.', [off]); } else { screen = p.ask('connect', { icon: 'public' }, back, t.error ? 'That didn\u2019t work' : 'Getting ready\u2026', t.error || 'The first time takes a minute or two.', [off]); }
             screen.tick = () => { if (Date.now() > next) { next = Date.now() + 3000; app.get('tailscale').then(n => { if (app.ui.screen === screen && (n.ip !== t.ip || n.authUrl !== t.authUrl || n.error !== t.error)) { app.refresh(); } }, () => {}); } }; return screen;
         }),
+
+        // ---- 5x1 or Local ----
+        mode: () => app.get('mode').then(d => modeScreen(app, d, back)),
 
         // ---- Privacy ----
         privacy: () => app.get('advanced-security').then(d => {

@@ -202,6 +202,9 @@
         });
     }
 
+    var modeSwitch = window.BEaconMode.create(api);
+    function loadStatusPage () { return Promise.all([loadStatus(), modeSwitch.load()]); }
+
     /* ---------------------------------------------------------------- photos */
 
     function photoUrl (id, download) {
@@ -1437,7 +1440,7 @@
     };
 
     var loaders = {
-        status: loadStatus,
+        status: loadStatusPage,
         screen: loadScreen,
         photos: loadPhotos,
         people: loadPeople,
@@ -1513,7 +1516,7 @@
     }
 
     var actions = {
-        'refresh-status': loadStatus,
+        'refresh-status': loadStatusPage,
         'screen-refresh': loadScreen,
         'screen-fullscreen': function () {
             var frame = $('#screen-frame');
@@ -1813,6 +1816,7 @@
             setLive(true);
             var skill = $('#status-skill .value'); if (skill) { skill.textContent = data.skill || 'Unknown'; }   // keep the running skill current
         }).catch(function () { setLive(false); });
+        if (state.panel === 'status') { modeSwitch.load().catch(function () {}); }   // an outage can start or end
     }, 15000);
 
     bindScreenInput();

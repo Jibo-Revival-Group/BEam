@@ -49,6 +49,56 @@
 </section>
 
 <section class="panel is-active" id="panel-status">
+    <p class="section-header" id="mode-title">How Jibo understands you</p>
+    <div class="card mode-card" id="mode-card" aria-busy="true">
+        <!-- The scene: Jibo up on a cloud with 5x1, at home on his table with Local. mode-switch.js moves its layers. -->
+        <div class="mode-scene" aria-hidden="true">
+            <svg width="0" height="0" class="mode-defs"><defs>
+                <symbol id="mode-cloud" viewBox="0 0 196 104"><path class="mode-cloud-shade" d="M36 102a32 32 0 0 1-5-63.6A46 46 0 0 1 116 26a35 35 0 0 1 54 22 27 27 0 0 1-4 54z"/><path class="mode-cloud-top" d="M38 92a26 26 0 0 1-3-51.8 42 42 0 0 1 80-9A32 32 0 0 1 165 50a21 21 0 0 1 0 42z"/></symbol>
+                <linearGradient id="mode-body" x1="0" x2="1"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#f3f7fa"/><stop offset="1" stop-color="#c3d2dd"/></linearGradient>
+                <radialGradient id="mode-head" cx=".36" cy=".26" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#eef3f7"/><stop offset="1" stop-color="#b7c8d5"/></radialGradient>
+                <radialGradient id="mode-face" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#34333f"/><stop offset="1" stop-color="#0f0e15"/></radialGradient>
+            </defs></svg>
+            <div class="mode-sky"><i class="mode-sun"></i></div>
+            <div class="mode-layer" data-layer="far"><svg class="mode-c c1"><use href="#mode-cloud"/></svg><svg class="mode-c c2"><use href="#mode-cloud"/></svg><svg class="mode-c c3"><use href="#mode-cloud"/></svg></div>
+            <div class="mode-layer" data-layer="near"><svg class="mode-c c4"><use href="#mode-cloud"/></svg><svg class="mode-c c5"><use href="#mode-cloud"/></svg></div>
+            <div class="mode-layer mode-grey"></div>
+            <div class="mode-layer mode-home" data-layer="home">
+                <svg class="mode-room" viewBox="0 0 900 330" preserveAspectRatio="xMidYMax slice">
+                    <g fill="#5d2b33"><rect x="52" y="132" width="172" height="9" rx="4.5"/><rect x="690" y="92" width="150" height="9" rx="4.5"/></g>
+                    <g><rect x="72" y="82" width="15" height="50" rx="3" fill="#e2703a"/><rect x="90" y="74" width="19" height="58" rx="3" fill="#f3a950"/><rect x="112" y="88" width="13" height="44" rx="3" fill="#2f8fb0"/><rect x="133" y="80" width="16" height="53" rx="3" fill="#c9484e" transform="rotate(12 141 132)"/><circle cx="194" cy="114" r="18" fill="#f3a950"/><circle cx="194" cy="114" r="9" fill="#7b3b3a"/></g>
+                    <g><path d="M752 92c-4-26-26-30-34-28 2 16 14 28 34 28zM756 92c-2-34 14-50 26-50 6 20-6 44-26 50zM758 92c8-20 26-22 34-18-4 14-18 20-34 18z" fill="#4f9d69"/><path d="M738 70h38l-5 22h-28z" fill="#e2703a"/></g>
+                    <g transform="translate(14)"><rect x="270" y="38" width="116" height="136" rx="16" fill="#fbe3c0"/><rect x="279" y="47" width="98" height="118" rx="9" fill="#1d3a66"/><circle cx="350" cy="78" r="15" fill="#fff3cf"/><circle cx="343" cy="73" r="13" fill="#1d3a66"/><g fill="#fff3cf"><circle cx="299" cy="72" r="2.2"/><circle cx="316" cy="100" r="1.8"/><circle cx="296" cy="126" r="1.6"/><circle cx="352" cy="118" r="2"/><circle cx="318" cy="62" r="1.5"/></g><path d="M279 150c18-18 34-14 48-4 14-12 34-10 50 2v8a9 9 0 0 1-9 9h-80a9 9 0 0 1-9-9z" fill="#132a4d"/><path d="M325 47h6v118h-6zM279 103h98v6h-98z" fill="#fbe3c0"/></g>
+                    <g><path d="M584 0h5v44h-5z" fill="#4a2029"/><path d="M552 86c0-26 14-44 34.5-44S621 60 621 86z" fill="#e2703a"/><path d="M552 86c0-26 14-44 34.5-44-12 8-18 24-18 44z" fill="#f08c4e"/><ellipse class="mode-bulb" cx="586.5" cy="87" rx="17" ry="8" fill="#fff0b8"/></g>
+                </svg>
+                <i class="mode-lamp"></i>
+            </div>
+            <i class="mode-halo" data-layer="halo"></i>
+            <div class="mode-table" data-layer="table"></div>
+            <div class="mode-perch" data-layer="perch"><svg><use href="#mode-cloud"/></svg></div>
+            <div class="mode-signal" data-layer="signal"><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="mode-jibo" data-layer="jibo"><div class="mode-bob"><svg viewBox="0 0 200 232">
+                <path d="M66 124c-3 32-22 60-25 84-1 11 5 17 16 17h86c11 0 17-6 16-17-3-24-22-52-25-84z" fill="url(#mode-body)"/>
+                <path d="M46.5 192c-3 8-5 13-5.5 18-1 10 5 15 16 15h86c11 0 17-5 16-15-.5-5-2.5-10-5.5-18-28 12-79 12-107 0z" fill="#9fb3c2" opacity=".35"/>
+                <g data-layer="head"><path d="M64 128a36 11 0 0 0 72 0z" fill="#2a2933"/><circle cx="100" cy="76" r="66" fill="url(#mode-head)"/><circle cx="100" cy="77" r="50" fill="url(#mode-face)"/><g data-layer="eye"><circle cx="100" cy="77" r="17" fill="#fff"/></g><path d="M62 58a44 44 0 0 1 26-22" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".22"/></g>
+            </svg></div></div>
+            <div class="mode-layer mode-dive" data-layer="dive"><svg class="mode-c d1"><use href="#mode-cloud"/></svg><svg class="mode-c d2"><use href="#mode-cloud"/></svg><svg class="mode-c d3"><use href="#mode-cloud"/></svg><svg class="mode-c d4"><use href="#mode-cloud"/></svg></div>
+        </div>
+        <div class="mode-body">
+            <div class="mode-switch" id="mode-switch" role="radiogroup" aria-labelledby="mode-title">
+                <span class="mode-track" aria-hidden="true"><i data-layer="warm"></i></span>
+                <span class="mode-burst" aria-hidden="true"></span>
+                <span class="mode-thumb" aria-hidden="true" data-layer="thumb"></span>
+                <button type="button" role="radio" data-value="5x1" aria-checked="false" aria-describedby="mode-copy-5x1" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z"/></svg>5x1</button>
+                <button type="button" role="radio" data-value="local" aria-checked="false" aria-describedby="mode-copy-local" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>Local</button>
+            </div>
+            <p class="mode-note" id="mode-note" role="status"></p>
+            <div class="mode-copy">
+                <p id="mode-copy-5x1">Jibo uses the 5x1 servers to understand you.</p>
+                <p id="mode-copy-local">Jibo understands a set of commands and questions on his own. Nothing you say goes to 5x1. He looks up things like weather and news straight from the web.</p>
+            </div>
+        </div>
+    </div>
     <p class="section-header">About</p>
     <div class="cards" id="status-cards"></div>
 </section>
@@ -457,6 +507,7 @@
 
 <script src="themes.js"></script>
 <script src="agent.js"></script>
+<script src="mode-switch.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

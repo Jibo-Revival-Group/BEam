@@ -11,7 +11,7 @@ const stubs = {
             if (cloudDown) throw new Error('no credentials');
             calls.push({ op, body, robot });
             if (op === 'GetCommuteAddresses') return Promise.resolve({ available: true, addresses: [{ memberId: 'home', address: '1 Main St' }, { memberId: 'zane', address: '2 Work Rd', mode: 'walking' }, { memberId: 'home:zane', address: '9 Dorm Ln' }] });
-            return Promise.resolve({ address: '1 Main St, Tyngsborough, MA', lat: 42.6, lng: -71.4, city: 'Tyngsborough', state: 'Massachusetts', stateAbbr: 'MA' });
+            return Promise.resolve({ address: '1 Main St, Boston, MA', lat: 42.6, lng: -71.4, city: 'Boston', state: 'Massachusetts', stateAbbr: 'MA' });
         }
     },
     './local-first': { enabled: () => false }, // the cloud path every other robot keeps; tests/local-first.test.js has the other
@@ -28,8 +28,8 @@ const commute = mod.exports;
 (async () => {
     const home = await commute.setHome('  1 main st tyngsborough ');
     assert.deepStrictEqual(calls[0], { op: 'SetCommuteAddress', body: { address: '1 main st tyngsborough', timeZone: 'America/New_York' }, robot: 'Auburn-Motor-Salad-Angora' });
-    assert.strictEqual(applied.city, 'Tyngsborough', 'the geocoded town and coordinates become Jibo\'s home location');
-    assert.deepStrictEqual(home, { address: '1 Main St, Tyngsborough, MA', location: { city: 'Tyngsborough' } });
+    assert.strictEqual(applied.city, 'Boston', 'the geocoded town and coordinates become Jibo\'s home location');
+    assert.deepStrictEqual(home, { address: '1 Main St, Boston, MA', location: { city: 'Boston' } });
 
     await commute.setWork('zane', '2 Work Rd, Boston');
     assert.deepStrictEqual(calls[1].body, { memberId: 'zane', address: '2 Work Rd, Boston', memberName: 'Zane Vincent' });
@@ -55,8 +55,8 @@ const commute = mod.exports;
     calls.length = 0;
     await commute.setPersonHome('owner', '1 Main St');
     assert.deepStrictEqual(calls.map(c => c.op), ['GetCommuteAddresses', 'SetCommuteAddress', 'SetCommuteAddress']);
-    assert.deepStrictEqual(calls[2].body, { address: '1 Main St, Tyngsborough, MA', timeZone: 'America/New_York' }, 'the owner\'s home is the household home');
-    assert.strictEqual(applied.city, 'Tyngsborough');
+    assert.deepStrictEqual(calls[2].body, { address: '1 Main St, Boston, MA', timeZone: 'America/New_York' }, 'the owner\'s home is the household home');
+    assert.strictEqual(applied.city, 'Boston');
     calls.length = 0;
     await commute.clearPersonHome('zane');
     assert.deepStrictEqual(calls[0], { op: 'ClearCommuteAddress', body: { memberId: 'home:zane' }, robot: 'Auburn-Motor-Salad-Angora' });

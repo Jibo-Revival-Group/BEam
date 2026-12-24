@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>PortNlu</RootNamespace>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <Roslyn>$(NetCoreRoot)/sdk/$(NETCoreSdkVersion)/Roslyn/bincore</Roslyn>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The SDK's own compiler: no package to download. -->
+    <Reference Include="$(Roslyn)/Microsoft.CodeAnalysis.dll" />
+    <Reference Include="$(Roslyn)/Microsoft.CodeAnalysis.CSharp.dll" />
+  </ItemGroup>
+</Project>

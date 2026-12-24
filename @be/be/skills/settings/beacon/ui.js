@@ -123,7 +123,7 @@ class UI {
     move(x, y) {
         const p = this.press, s = this.screen; if (!p) { return; }
         const now = Date.now(), dx = x - p.x, dy = y - p.y;
-        if (p.node && p.node.drag) { p.node.drag(x - p.lastX, y - p.lastY); p.moved = p.moved || Math.abs(dy) > SLOP; p.lastX = x; p.lastY = y; return; }
+        if (p.node && p.node.drag) { p.node.drag(x - p.lastX, y - p.lastY); p.moved = p.moved || Math.max(Math.abs(dx), Math.abs(dy)) > SLOP; p.lastX = x; p.lastY = y; return; }
         if (!p.moved && Math.max(Math.abs(dx), Math.abs(dy)) > SLOP) { p.moved = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'; p.shrink = null; }
         if (p.moved && s.scroll && p.moved === s.scroll.axis) {
             const d = p.moved === 'x' ? p.lastX - x : p.lastY - y, before = s.at;

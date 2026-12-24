@@ -9,7 +9,8 @@ const DARK = 'rgba(0,0,0,0.3)', INK = '#17161F';
 // Each section's colour: the card, and the darker page behind it.
 const COLORS = {
     store: ['#0E97B2', '#07515F'], people: ['#C47A0E', '#5E3704'], reports: ['#46912A', '#1F4A10'], jibo: ['#C93A3A', '#5C1414'],
-    music: ['#7A4BD0', '#36197A'], chat: ['#C9427F', '#5E1537'], connect: ['#2F6FC4', '#123463'], privacy: ['#5B5B72', '#26252F']
+    music: ['#7A4BD0', '#36197A'], chat: ['#C9427F', '#5E1537'], connect: ['#2F6FC4', '#123463'], privacy: ['#5B5B72', '#26252F'],
+    cloud: ['#1193D2', '#07517C'], local: ['#D9713C', '#7A3034']
 };
 const shade = c => ui.mix(c[0], c[1], 0.66);
 const BACK = '/api/menu/icon?name=' + encodeURIComponent('resources/icons/back.png');

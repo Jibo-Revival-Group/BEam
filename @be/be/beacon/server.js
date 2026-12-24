@@ -111,6 +111,10 @@ function lanOnly (req) {
     if (!jibosync.isLanAddress(req.socket && req.socket.remoteAddress)) throw fail('JiboSync only answers robots on this Wi-Fi.', 403);
 }
 
+// Be's page starts both BEacon and offline-mode, so this is the running one.
+function offlineMode () { return require('../offline-mode'); }
+function modeFacts (s) { return { mode: s.mode, installed: s.installed, running: s.running, outage: s.outage }; }
+
 const routes = {
     'GET /api/jibosync/info': guard((req, res) => { lanOnly(req); return jibosync.info(req.headers[jibosync.CLUSTER_HEADER]).then(data => u.sendJson(res, 200, data)); }),
     'GET /api/jibosync/person': guard((req, res, query) => { lanOnly(req); return jibosync.person(req.headers[jibosync.CLUSTER_HEADER], query.id).then(data => u.sendJson(res, 200, data)); }),
@@ -410,6 +414,12 @@ const routes = {
     'POST /api/wake-time': guard((req, res) => u.readJson(req).then((body) => { u.sendJson(res, 200, wakeTime.set(body && body.time)); })),
     'GET /api/captions': guard((req, res) => { u.sendJson(res, 200, { enabled: captions.get() }); }),
     'POST /api/captions': guard((req, res) => u.readJson(req, 4096).then((body) => { u.sendJson(res, 200, { enabled: captions.set(body && body.enabled) }); })),
+    // 5x1 or Local: what understands Jibo's turns. Only the switch's own facts leave here, not the recent turns' words.
+    'GET /api/mode': guard((req, res) => offlineMode().status().then((s) => u.sendJson(res, 200, modeFacts(s)))),
+    'POST /api/mode': guard((req, res) => u.readJson(req, 4096).then((body) => {
+        if (!body || (body.mode !== '5x1' && body.mode !== 'local')) { throw fail('Choose 5x1 or Local.'); }
+        return offlineMode().setMode(body.mode);
+    }).then((s) => u.sendJson(res, 200, modeFacts(s)))),
     'GET /api/skill-offers': guard((req, res) => { u.sendJson(res, 200, { enabled: skillOffers.enabled() }); }),
     'POST /api/skill-offers': guard((req, res) => u.readJson(req).then((body) => { u.sendJson(res, 200, skillOffers.setEnabled(body && body.enabled)); })),
 

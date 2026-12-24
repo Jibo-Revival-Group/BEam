@@ -153,7 +153,7 @@ const url = 'https://calendar.example/private/zane.ics';
     const fakeCloud = (op, body) => {
         asked.push([op, body]);
         if (op === 'GetCalendarFeeds') return Promise.resolve({ members: [{ memberId: 'kev', icalUrl: 'https://cal.example/k.ics', isEnabled: false, memberName: 'Kev' }, { memberId: 'nourl' }] });
-        if (op === 'GetCommuteAddresses') return Promise.resolve({ addresses: [{ memberId: 'home', address: '1 Main St', lat: 42.6, lng: -71.4, city: 'Tyngsborough', mode: 'driving' }] });
+        if (op === 'GetCommuteAddresses') return Promise.resolve({ addresses: [{ memberId: 'home', address: '1 Main St', lat: 42.6, lng: -71.4, city: 'Boston', mode: 'driving' }] });
         return Promise.resolve({ people: [{ memberId: 'zane', disabledTopics: ['sports'] }, { memberId: 'kev', disabledTopics: [] }] });
     };
     let failing = true;
@@ -166,7 +166,7 @@ const url = 'https://calendar.example/private/zane.ics';
     assert.strictEqual(real.enabled(), true);
     const after = real.read();
     assert.deepStrictEqual(after.calendarFeeds, [{ memberId: 'kev', icalUrl: 'https://cal.example/k.ics', isEnabled: false, memberName: 'Kev', timeZone: null }]);
-    assert.deepStrictEqual(after.commuteAddresses[0], { memberId: 'home', address: '1 Main St', lat: 42.6, lng: -71.4, city: 'Tyngsborough', mode: 'driving', memberName: null, timeZone: null });
+    assert.deepStrictEqual(after.commuteAddresses[0], { memberId: 'home', address: '1 Main St', lat: 42.6, lng: -71.4, city: 'Boston', mode: 'driving', memberName: null, timeZone: null });
     assert.deepStrictEqual(after.newsTopics.map(t => [t.memberId, t.disabledTopics]), [['zane', ['world']], ['kev', []]], 'what the robot saved wins');
     assert.strictEqual(await real.importFromCloud(fakeCloud, 'robot'), false, 'only once');
     real.put('newsTopics', 'kev', null);

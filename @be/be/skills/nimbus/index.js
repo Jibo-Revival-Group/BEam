@@ -985,7 +985,7 @@ class TemperatureUnits {
         out = out.replace(/(-?\d+)\s*degrees\b(?!\s*(?:Celsius|Fahrenheit))/gi, (_match, raw) => {
             return TemperatureUnits.fToC(Number(raw)) + ' degrees';
         });
-        out = out.replace(/\b((?:high|low)\s+(?:is|of|will be|near|around)\s+)(-?\d+)\b(?!\s*degrees)/gi, (_match, prefix, raw) => prefix + TemperatureUnits.fToC(Number(raw)));
+        out = out.replace(/\b((?:high|low)(?: temp(?:erature)?)?(?: today| tomorrow)?\s+(?:is|of|will be|near|around)\s+)(-?\d+)\b(?!\s*degrees)/gi, (_match, prefix, raw) => prefix + TemperatureUnits.fToC(Number(raw)));
         out = out.replace(/\b(high\s+)(-?\d+)(\s*,\s*low\s+)(-?\d+)\b/gi, (_match, highPrefix, highRaw, mid, lowRaw) => {
             return highPrefix +
                 TemperatureUnits.fToC(Number(highRaw)) +

@@ -58,6 +58,9 @@
              // Custom skills' background scripts (e.g. waiting for a call) run once Be is up.
              try { require('./background-skills').start(be); }
              catch (err) { console.warn('[Be] background skills failed:', err && err.message); }
+             // Settings › Speech / Airplane mode: turns understood on the robot (always, or when 5x1 can't be reached).
+             try { require('./offline-mode').start(require('jibo')); }
+             catch (err) { console.warn('[Be] local speech failed:', err && err.message); }
              // @if DEBUG
              be.log.info("Finished running Be init");
              // @endif

@@ -1,0 +1,150 @@
+diff --git a/src/Jibo.Cloud/dotnet/src/Jibo.Cloud.Application/Services/IJiboRandomizer.cs b/src/Jibo.Cloud/dotnet/src/Jibo.Cloud.Application/Services/IJiboRandomizer.cs
+index f2193f3..2432c19 100644
+--- a/src/Jibo.Cloud/dotnet/src/Jibo.Cloud.Application/Services/IJiboRandomizer.cs
++++ b/src/Jibo.Cloud/dotnet/src/Jibo.Cloud.Application/Services/IJiboRandomizer.cs
+@@ -8,6 +8,7 @@ public interface IJiboRandomizer
+ 
+     /// <summary>A pick in proportion to weight (two decimals), as Pegasus Slimmer does; no weight counts as 1.</summary>
+     T ChooseWeighted<T>(IReadOnlyList<T> items, Func<T, double> weight) =>
++        LineEnumeration.Active ? LineEnumeration.Weighed(Choose(items), weight) :
+         Choose(items.SelectMany(item => Enumerable.Repeat(item, weight(item) is > 0 and var w ? Math.Max(1, (int)Math.Round(w * 100)) : 100)).ToArray());
+ }
+ 
+@@ -17,6 +18,51 @@ public sealed class DefaultJiboRandomizer : IJiboRandomizer
+     {
+         return items.Count == 0
+             ? throw new InvalidOperationException("Cannot choose from an empty list.")
+-            : items[Random.Shared.Next(items.Count)];
++            : items[LineEnumeration.Next(items.Count)];
++    }
++}
++
++/// <summary>
++/// Recording Local speech only (BEam tools/offline-mode): a robot id ending in "-p3-0" takes choice 3, then choice 0,
++/// then the first of any later list; every list size met is appended to $OPENJIBO_CHOICES
++/// ("robot id\tsize", and "robot id\tweight\t0.1" for a line BEefy picks by weight).
++/// </summary>
++internal static class LineEnumeration
++{
++    private sealed class Turn { public string Id = ""; public int[] Path = []; public int At; }
++
++    private static readonly AsyncLocal<Turn?> Current = new();
++    private static readonly StreamWriter? Trace = Environment.GetEnvironmentVariable("OPENJIBO_CHOICES") is { Length: > 0 } path
++        ? new StreamWriter(path, append: true) { AutoFlush = true } : null;
++
++    public static bool Active => Current.Value is not null;
++
++    public static void Begin(string? robotId)
++    {
++        var at = robotId?.LastIndexOf("-p", StringComparison.Ordinal) ?? -1;
++        Current.Value = at < 0 ? null : new Turn
++        {
++            Id = robotId!, Path = robotId![(at + 2)..].Split('-', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToArray()
++        };
++    }
++
++    public static void Weight(double weight)
++    {
++        lock (Current) Trace?.WriteLine(FormattableString.Invariant($"{Current.Value!.Id}\tweight\t{weight}"));
++    }
++
++    public static T Weighed<T>(T line, Func<T, double> weight)
++    {
++        Weight(weight(line) is > 0 and var w ? w : 1);
++        return line;
++    }
++
++    public static int Next(int count)
++    {
++        if (Current.Value is not { } turn) return Random.Shared.Next(count);
++        var index = turn.At < turn.Path.Length ? turn.Path[turn.At] : 0;
++        turn.At++;
++        lock (Current) Trace?.WriteLine($"{turn.Id}\t{count}");
++        return index % count;
+     }
+ }
+\ No newline at end of file
+diff --git a/src/Jibo.Cloud/dotnet/src/Jibo.Cloud.Application/Services/JiboInteractionService.cs b/src/Jibo.Cloud/dotnet/src/Jibo.Cloud.Application/Services/JiboInteractionService.cs
+index 4a1934c..b2e3362 100644
+--- a/src/Jibo.Cloud/dotnet/src/Jibo.Cloud.Application/Services/JiboInteractionService.cs
++++ b/src/Jibo.Cloud/dotnet/src/Jibo.Cloud.Application/Services/JiboInteractionService.cs
+@@ -354,6 +354,7 @@ public sealed partial class JiboInteractionService(
+     public async Task<JiboInteractionDecision> BuildDecisionAsync(TurnContext turn,
+         CancellationToken cancellationToken = default)
+     {
++        LineEnumeration.Begin(turn.DeviceId);
+         UseLocalFirstSettings(turn);
+         var decision = await BuildDecisionCoreAsync(turn, cancellationToken);
+         // "be content" (emotion_command) keeps its mood change and speaks the original OI_JBO_ShouldBeHappy line.
+diff --git a/src/Jibo.Cloud/dotnet/src/Jibo.Cloud.Application/Services/LegacyMimReplySelector.cs b/src/Jibo.Cloud/dotnet/src/Jibo.Cloud.Application/Services/LegacyMimReplySelector.cs
+index 6f3feaf..5697b65 100644
+--- a/src/Jibo.Cloud/dotnet/src/Jibo.Cloud.Application/Services/LegacyMimReplySelector.cs
++++ b/src/Jibo.Cloud/dotnet/src/Jibo.Cloud.Application/Services/LegacyMimReplySelector.cs
+@@ -119,6 +119,13 @@ internal static class LegacyMimReplySelector
+         IReadOnlyList<JiboConditionedReply> replies)
+     {
+         // As Pegasus Slimmer (weightedRandomSample): every matching prompt can be picked, in proportion to its weight.
++        if (LineEnumeration.Active)
++        {
++            var line = randomizer.Choose(replies);
++            LineEnumeration.Weight(EffectiveWeight(line.Weight));
++            return line;
++        }
++
+         var totalWeight = replies.Sum(reply => EffectiveWeight(reply.Weight));
+         var roll = randomizer.NextUnitInterval() * totalWeight;
+         var cumulative = 0.0;
+diff --git a/src/Jibo.Cloud/dotnet/src/Jibo.Cloud.Application/Services/NativeGrammar.cs b/src/Jibo.Cloud/dotnet/src/Jibo.Cloud.Application/Services/NativeGrammar.cs
+index a266745..eae406a 100644
+--- a/src/Jibo.Cloud/dotnet/src/Jibo.Cloud.Application/Services/NativeGrammar.cs
++++ b/src/Jibo.Cloud/dotnet/src/Jibo.Cloud.Application/Services/NativeGrammar.cs
+@@ -85,7 +85,20 @@ public sealed class NativeGrammar
+         }
+     }
+ 
++    // Recording asks the same words many times: remember what is a pure function of the text (values are copied out).
++    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, NativeParseResult?> Parsed = new();
++    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string, string), bool> Classes = new();
++    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string[]> Literals = new();
++
+     public NativeParseResult? Parse(string text, IReadOnlyList<string>? rules = null, IReadOnlyList<string>? loopNames = null)
++    {
++        if (loopNames is { Count: > 0 }) return ParseCore(text, rules, loopNames);
++        var result = Parsed.GetOrAdd(text + "\n" + string.Join('\n', rules ?? []), _ => ParseCore(text, rules, loopNames));
++        return result is null ? null : result with { Rules = result.Rules.ToArray(), Entities = new Dictionary<string, object?>(
++            (IDictionary<string, object?>)result.Entities, StringComparer.Ordinal) };
++    }
++
++    private NativeParseResult? ParseCore(string text, IReadOnlyList<string>? rules, IReadOnlyList<string>? loopNames)
+     {
+         var words = Tokenize(text);
+         if (words.Length is 0 or > 80) return null;
+@@ -196,7 +209,7 @@ public sealed class NativeGrammar
+         switch (node.Type)
+         {
+             case "lit":
+-                var literal = Tokenize(node.Value);
++                var literal = Literals.GetOrAdd(node.Value, Tokenize);
+                 if (literal.Length > 0 && start + literal.Length <= b.Words.Length && literal.Select((w, i) => Equal(w, b.Words[start + i], b.Grammar.Equivalent)).All(v => v))
+                     output.Add(input.Copy() with { Position = start + literal.Length, Specificity = input.Specificity + literal.Length, Cost = input.Cost + literal.Sum(w => Encoding.UTF8.GetByteCount(w) + 1) * input.Heuristic });
+                 break;
+@@ -330,7 +343,9 @@ public sealed class NativeGrammar
+     internal static string[] Tokenize(string text) => Regex.Matches(text.ToLowerInvariant().Replace('’', '\''), @"[\p{L}\p{N}_]+(?:[':.&/-][\p{L}\p{N}_]+)*")
+         .Select(m => m.Value).ToArray();
+ 
+-    internal static bool ClassMatches(string body, string word)
++    internal static bool ClassMatches(string body, string word) => Classes.GetOrAdd((body, word), k => ClassMatchesCore(k.Item1, k.Item2));
++
++    private static bool ClassMatchesCore(string body, string word)
+     {
+         // Bracket expressions concatenate characters; ? is a prefix optional operator. As in the rest of the rule
+         // language, | joins only its two neighbouring atoms: [pa(dd)|(tt)(y?(?(\')s))|(ies)] is patty/patties/paddy's,
+@@ -358,7 +373,7 @@ public sealed class NativeGrammar
+             }
+             return string.Concat(atoms);
+         }
+-        try { return Regex.IsMatch(word, "^(?:" + Expression() + ")$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(50)); }
++        try { return Regex.IsMatch(word, "^(?:" + Expression() + ")$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5)); }
+         catch (RegexMatchTimeoutException) { return false; } // a CPU stall must not fail the whole turn
+     }
+ 

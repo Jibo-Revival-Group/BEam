@@ -6,7 +6,7 @@ process.env.TMPDIR = fs.mkdtempSync(path.join(os.tmpdir(), 'jibo-beacon-'));
 const DIR = path.join(__dirname, '../@be/be/skills/settings/beacon');
 
 // Just enough of Jibo and a canvas to lay screens out: letters are half as wide as they are tall.
-const ctx = () => new Proxy({ measureText: function (t) { return { width: t.length * Number(/(\d+)px/.exec(this.font)[1]) * 0.5 }; }, createLinearGradient: () => ({ addColorStop: () => {} }) },
+const ctx = () => new Proxy({ measureText: function (t) { return { width: t.length * Number(/(\d+)px/.exec(this.font)[1]) * 0.5 }; }, createLinearGradient: () => ({ addColorStop: () => {} }), createRadialGradient: () => ({ addColorStop: () => {} }) },
     { get: (t, k) => k in t ? t[k] : () => {}, set: (t, k, v) => { t[k] = v; return true; } });
 global.window = { Path2D: function (d) { assert.ok(d, 'an icon that is missing from icons.json'); }, addEventListener: () => {}, removeEventListener: () => {} };
 global.document = { createElement: () => ({ getContext: ctx }) };
@@ -26,7 +26,7 @@ const API = {
     'wake-time': { time: '07:23' }, menu: { favorite: 'clock', skills: [{ id: 'clock', label: 'Clock', iconUrl: '/x' }] }, 'skill-offers': { enabled: true }, captions: { enabled: false }, 'auto-update': { enabled: false }, 'bluetooth/chime': { sound: 'jibo', hasCustom: false },
     plex: { linked: true, library: { title: 'Music' } }, 'plex/libraries': { items: [{ title: 'Music', server: 'Home', key: '1' }] }, 'agent/settings': { provider: 'free', ready: true, memory: true, nickname: '' }, 'agent/memory': { entries: [{ id: 'a', text: 'Sam likes jazz' }, { id: 'b', text: 'x'.repeat(300) }] },
     'jibosync/status': { inCluster: true, robotId: 'Me-Too-Three-Four', last: { robots: [{ robotId: 'Eggshell-Mind-Zest-Twill', status: 'synced' }, { robotId: 'A-B-C-D', status: 'not in cluster' }] } }, tailscale: { enabled: true, authUrl: 'https://login.tailscale.com/a/ga044f9e88' }, 'camera-stream/settings': { enabled: false },
-    'advanced-security': { enabled: false }, units: { temperature: 'celsius' }, location: { location: { city: 'Tyngsborough' } }, 'skills/settings': { settings: settings, values: { a: true, b: '', c: 0.3, d: null } }
+    'advanced-security': { enabled: false }, mode: { mode: '5x1', installed: true, running: true, outage: null }, units: { temperature: 'celsius' }, location: { location: { city: 'Boston' } }, 'skills/settings': { settings: settings, values: { a: true, b: '', c: 0.3, d: null } }
 };
 const app = { stack: [], state: {}, token: 1, job: { name: 'One', kind: 'skill', colors: ['#111111', '#222222'], percent: 10 }, ui: { toast: () => {} }, get: name => { const d = API[name.split('?')[0]]; return d ? Promise.resolve(JSON.parse(JSON.stringify(d))) : Promise.reject(new Error('no ' + name)); }, link: h => 'http://192.168.100.168:8123/#' + h };
 app.people = () => app.get('people'); ['go', 'swap', 'back', 'leave', 'refresh', 'launch', 'save', 'type'].forEach(k => { app[k] = () => {}; });
@@ -47,7 +47,7 @@ const skill = key => ({ kind: 'skill', key: key }), theme = key => ({ kind: 'the
 const all = [['home'], ['phone'], ['store'], ['browse', { kind: 'skill' }], ['browse', { kind: 'theme' }], ['browse', { kind: 'skill', find: 'zzz' }], ['mine'], ['item', skill('one')], ['item', skill('two')], ['item', skill('zip')], ['item', theme('look')], ['item', theme('old')], ['about', skill('two')], ['asks', skill('two')], ['asks', skill('far')], ['marks', Object.assign({ then: 'use' }, theme('look'))],
     ['installing'], ['installed', { kind: 'skill', url: 'https://github.com/a/one' }], ['installed', { kind: 'theme', url: 'https://github.com/a/look' }], ['remove', skill('one')], ['remove', theme('look')], ['settings', { key: 'one' }], ['store-link'], ['slider', { name: 'Speed', setting: settings[2], value: 0.3, colors: ['#111111', '#222222'] }],
     ['people'], ['person', 'p1'], ['person', 'p2'], ['photo', 'p1'], ['photo-link', 'p1'], ['camera', 'p1'], ['shot', { id: 'p1', shot: { width: 384, height: 384 } }], ['learn', 'p2'], ['birthday', 'p1'], ['birthday', 'p2'], ['reports'], ['reports', 'p2'], ['news', 'p1'], ['news', 'p2'], ['weather', 'p1'], ['town', 'p1'], ['calendar', 'p1'], ['calendar', 'p2'], ['calendar-link', 'p1'], ['commute', 'p1'], ['commute', 'p2'], ['address', { id: 'p1', what: 'home' }], ['address', { id: 'p2', what: 'work' }], ['address-link', 'mbr-3a15342551d1477ba1ddd5d769c06d23'],
-    ['jibo'], ['wake'], ['favorite'], ['chime'], ['chime-link'], ['music'], ['musicOff'], ['libraries'], ['chat'], ['ai'], ['ai-link'], ['memory'], ['connect'], ['sync'], ['anywhere'], ['privacy'], ['shield'], ['pin'], ['newPin'], ['newPin', '123456'], ['confirm', { section: 'jibo', side: { icon: 'lock' }, title: 'Sure?', yes: 'Yes', run: () => {} }]];
+    ['jibo'], ['wake'], ['favorite'], ['chime'], ['chime-link'], ['music'], ['musicOff'], ['libraries'], ['chat'], ['ai'], ['ai-link'], ['memory'], ['connect'], ['sync'], ['anywhere'], ['privacy'], ['shield'], ['mode'], ['pin'], ['newPin'], ['newPin', '123456'], ['confirm', { section: 'jibo', side: { icon: 'lock' }, title: 'Sure?', yes: 'Yes', run: () => {} }]];
 const run = all.reduce((chain, a) => chain.then(() => check(a[0], a[1])), Promise.resolve());
 
 run.then(() => check('photo', 'p2')).then(s => {
@@ -70,6 +70,22 @@ run.then(() => check('photo', 'p2')).then(s => {
     }).then(() => { assert.ok(!password.isPin()); return check('unlock'); }).then(() => password.clear());
 }).then(() => {
     API.plex = { code: 'WXYZ' }; return check('plex-code');
+}).then(() => {
+    // The 5x1 / Local switch: tap, drag, a failed save, and Local without its files.
+    const sent = [], said = [], run = (s, ms) => { for (let t = 0; t < ms; t += 16) { s.tick(16); } }, later = () => new Promise(r => setTimeout(r, 0));
+    const start = () => check('mode').then(s => { // pretend sprites, as drawn by ui.js
+        s.nodes.forEach(n => { n.sprite = { transform: {}, scale: { set: function (x, y) { this.x = x; this.y = y; } } }; }); s.touch = s.nodes.filter(n => n.drag)[0]; s.thumb = s.nodes[s.nodes.findIndex(n => n.w === 368)]; run(s, 100); return s; });
+    let fail = null; app.api = (method, name, body) => { sent.push(body.mode); return fail ? Promise.reject(fail) : Promise.resolve({ mode: body.mode, installed: true, running: true, outage: null }); }; app.ui = { toast: t => said.push(t) };
+    return start().then(s => {
+        const left = s.thumb.sprite.x; s.touch.tap(100); run(s, 3000); assert.deepStrictEqual(sent, [], 'already on 5x1'); assert.strictEqual(s.thumb.sprite.x, left);
+        s.touch.tap(700); return later().then(() => { run(s, 3000); assert.deepStrictEqual(sent, ['local']); assert.strictEqual(s.thumb.sprite.x, left + 400); fail = new Error('no');
+            for (let i = 0; i < 20; i++) { s.touch.drag(-20); s.tick(16); } s.touch.drop(); return later(); }).then(() => { run(s, 3000);
+            assert.deepStrictEqual(sent, ['local', '5x1']); assert.ok(/still using Local/.test(said.pop())); assert.strictEqual(s.thumb.sprite.x, left + 400, 'snaps back'); });
+    }).then(() => { API.mode = { mode: '5x1', installed: false, running: false, outage: null }; return start(); }).then(s => {
+        const left = s.thumb.sprite.x; for (let i = 0; i < 40; i++) { s.touch.drag(20); s.tick(16); } assert.ok(s.thumb.sprite.x < left + 100, 'holds back'); s.touch.drop(); s.touch.tap(700); run(s, 3000);
+        assert.strictEqual(sent.length, 2); assert.ok(/files aren/.test(said.pop())); assert.strictEqual(s.thumb.sprite.x, left);
+        API.mode = { mode: '5x1', installed: true, running: true, outage: 'servers' }; return check('mode');
+    }).then(() => { API.mode = { mode: 'local', installed: true, running: false, outage: null }; return check('mode'); });
 }).then(() => {
     Object.keys(screens).forEach(n => assert.ok(seen.indexOf(n) >= 0, n + ' is not tested'));
     // The matrix was checked against real decoders; this keeps it from changing by accident.

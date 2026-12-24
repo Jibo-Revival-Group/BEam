@@ -18,7 +18,7 @@ way the Skills Service Manager on port 8779 is already open.
 
 | Panel | Status |
 |-------|--------|
-| Status | Version, network address, uptime; Advanced for folders |
+| Status | The 5x1 / Local switch, version, network address, uptime; Advanced for folders |
 | Screen | Live view of Jibo's 1280×720 face; tap/drag to touch; swipe down to leave a skill |
 | Music | Full library management: albums, uploads, covers, rename, delete |
 | Photos | View saved robot photos, download originals, delete local copies |
@@ -69,7 +69,7 @@ Settings › More Settings opens BEacon on Jibo himself, in big cards (`skills/s
 Jibo's other screens keep their original design.
 
 - `index.js`: opens it, goes between screens, and reads and saves everything through this same HTTP API on 127.0.0.1.
-- `screens.js`: one function per screen. `parts.js`: cards, split screens, number pad, wheels. `ui.js`: drawing and touches.
+- `screens.js`: one function per screen. `parts.js`: cards, split screens, number pad, wheels. `mode.js`: the 5x1 / Local switch. `ui.js`: drawing and touches.
 - `qr.js`: the QR codes. They link straight to a page at Jibo's own address: `#store`, `#people`, `#reports/<person id>`,
   `#group-chat` (any section of More). Long links, keys, photos and files are finished on a phone this way.
 - A person's photo can be taken with Jibo's camera, picked on a phone, or cleared after a question.
@@ -231,6 +231,23 @@ it. Off by default; saved in `captions.json`. `beacon/lib/captions.js` wraps `ji
 The speech engine's word times decide when each caption shows, and sentences and pauses start a new one. The API is
 `GET`/`POST /api/captions` with `{ "enabled": true }`. Sound effects and songs are not captioned.
 
+## 5x1 or Local
+
+The big switch at the top of Status (and **5x1 or Local** on Jibo's own BEacon screen) chooses what understands Jibo. It
+replaces Settings › Speech and Settings › Airplane mode.
+
+- **5x1** (default): the 5x1 servers. If they or the internet can't be reached, Jibo uses local mode until they answer again,
+  and the switch says so.
+- **Local**: Jibo understands a set of commands and questions himself and nothing said goes to 5x1. Things like weather and
+  news are still looked up on the web. Without the recognizer's files on the robot, Local can't be chosen.
+
+It slides, drags, and takes a tap or the arrow keys. A choice that doesn't save slides back with a message. With reduced motion
+on, it changes at once. Web: `public/mode-switch.js` and the `.mode-*` rules in `app.css`; Jibo: `skills/settings/beacon/mode.js`.
+
+`GET /api/mode` returns `{mode: '5x1'|'local', installed, running, outage: null|'internet'|'servers'}`; `POST /api/mode` with
+`{ "mode": "local" }` returns the same, or 409 when the files are missing. Both call `@be/be/offline-mode`, which runs in the
+same process.
+
 ## Etc
 
 The **Etc** panel (More → Location) can set Jibo's home location two ways:
@@ -311,6 +328,7 @@ rather than failing.
 | POST | `/api/screen/input` | `{type: pointer\|tap\|swipe, phase?, x?, y?, direction?}` |
 | GET | `/api/orchestra` | `{now}` — this robot's clock, in unix milliseconds |
 | POST | `/api/orchestra` | Turn to global home (0 degrees), freeze attention, then play `assets/orchestra/Symphony.wav` with an oscilloscope. Attention is released when the clip ends. `{"prepare":true}` gets ready without starting; `{"startAt":<unix ms>}` on a ready robot is the shared downbeat. `{"stop":true}` stops playback, clears the oscilloscope, and releases the hold, including when nothing is playing. Replace that wav to use a different clip. |
+| GET, POST | `/api/mode` | 5x1 or Local: see [5x1 or Local](#5x1-or-local) |
 | GET | `/api/server` | Jetstream hub state + presets |
 | POST | `/api/server` | `{hostname, port}` — write hub override; kill jetstream; reboot to apply |
 | GET | `/api/credentials` | Credentials endpoint/region (keys never returned) |
