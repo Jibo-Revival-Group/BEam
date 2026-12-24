@@ -599,7 +599,6 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 const jibo = require("jibo");
-const SegmentAnalytics = require("@jibo/analytics-node");
 const conversion = require("./SkillConversion");
 const libraries_1 = require("../../libraries");
 const prify = libraries_1.jibo_cai_utils.PromiseUtils.promisify;
@@ -621,6 +620,8 @@ class Analytics {
      */
     constructor() {
         this._log = jibo.log.createChild('Analytics');
+        // Jibo Inc. sent usage (skills used, the robot's name) to Segment. Nothing leaves the robot now.
+        this._segmentAnalytics = { LOG_TO_CONSOLE: false, track() { }, identify() { } };
         //overwritten entirely in set context
         this._context = {
             ssm_version: "",
@@ -638,43 +639,7 @@ class Analytics {
      * @private
      */
     init() {
-        return __awaiter(this, void 0, void 0, function* () {
-            // default to 'Jibo Robot Skills - dev' key
-            let segmentKey = "Iw6EWJHfEfZqZWUstvcmPFBl752zVqTg";
-            try {
-                const data = yield prify(h => jibo.systemManager.getMode(h));
-                if (data && data !== 'int-developer') {
-                    // if not in int-developer mode, then use 'Jibo Robot Skills - prod' key
-                    segmentKey = "eKTraeQ8jzBijVo5oIP6fvERY616XexN";
-                }
-            }
-            catch (err) {
-                this._log.warn('Unable to retreive current mode from the systemManager.');
-            }
-            if (jibo.runMode === jibo.RunMode.SIMULATOR) {
-                this._segmentAnalytics = {
-                    LOG_TO_CONSOLE: false,
-                    track: function (data) {
-                        if (this.LOG_TO_CONSOLE) {
-                            console.log('SegmentAnalytics Debugging: tracked ', data);
-                        }
-                    },
-                    identify: function (data) {
-                        if (this.LOG_TO_CONSOLE) {
-                            console.log('SegmentAnalytics Debugging: identified ', data);
-                        }
-                    }
-                };
-            }
-            else {
-                this._segmentAnalytics = new SegmentAnalytics(segmentKey);
-                //prevent analytics module from actually sending data if unit testing
-                if ('sinon' in global) {
-                    this._segmentAnalytics.queue.push = function () { };
-                }
-            }
-            console.log("Adding segment instance", segmentKey);
-        });
+        return Promise.resolve();
     }
     /**
      * Attempts to immediately send all queued analytics events
@@ -727,20 +692,15 @@ class Analytics {
         properties.loop_size = this._loopSize;
         const currentSpeaker = jibo.lps.identity.getActiveSpeaker();
         this._log.debug(`Analytics: current user ID is ${currentSpeaker ? currentSpeaker.idInfo.id : 'UNIDENTIFIED'}`);
-        if (this._segmentAnalytics) {
-            let data = {
-                userId: currentSpeaker ? currentSpeaker.idInfo.id : 'UNIDENTIFIED',
-                event: event,
-                properties: properties,
-                context: this._context,
-                timestamp: new Date()
-            };
-            this._segmentAnalytics.track(data);
-            this._log.debug(data);
-        }
-        else {
-            throw new Error('Analytics: logEvent requires a valid segmentAnalytics instance.');
-        }
+        const data = {
+            userId: currentSpeaker ? currentSpeaker.idInfo.id : 'UNIDENTIFIED',
+            event: event,
+            properties: properties,
+            context: this._context,
+            timestamp: new Date()
+        };
+        this._segmentAnalytics.track(data);
+        this._log.debug(data);
     }
     /**
      * A convenience method used whenever an event occurs within a skill.
@@ -842,7 +802,7 @@ class Analytics {
 }
 exports.default = Analytics;
 
-},{"../../libraries":3,"./SkillConversion":10,"@jibo/analytics-node":undefined,"jibo":undefined}],10:[function(require,module,exports){
+},{"../../libraries":3,"./SkillConversion":10,"jibo":undefined}],10:[function(require,module,exports){
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.SkillRename = {

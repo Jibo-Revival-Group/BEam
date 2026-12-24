@@ -36,7 +36,6 @@
     "node": ">=6.0"
   },
   "dependencies": {
-    "@jibo/analytics-node": "^3.0.0",
     "@jibo/jetstream-client": "^2.0.0",
     "jibo-cai-utils": "^6.0.0",
     "jibo-embodied-dialog": "^8.0.0",
