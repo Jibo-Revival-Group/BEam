@@ -100,8 +100,8 @@ function guard (fn) {
 function sendPeople (res, snapshotPromise) {
     return Promise.resolve(snapshotPromise)
         .then((data) => calendars.attachStatus(data))
-        .then((data) => commute.attach(data))
-        .then((data) => newsTopics.attach(data))
+        // Both only add fields to the snapshot; side by side so a slow cloud costs one read timeout, not two.
+        .then((data) => Promise.all([commute.attach(data), newsTopics.attach(data)]).then(() => data))
         .then((data) => u.sendJson(res, 200, data));
 }
 

@@ -26,10 +26,11 @@ function addressText (value) {
 
 // Local-first robots keep the addresses here; the cloud only says whether address lookup is set up.
 function getAddresses (robot) {
-    if (!localFirst.enabled()) { return calendars.callCloud('GetCommuteAddresses', {}, robot); }
-    return calendars.callCloud('GetCommuteAddresses', { localFirst: true }, robot).then(function (result) {
-        return { available: result.available, addresses: localFirst.read().commuteAddresses };
-    });
+    if (!localFirst.enabled()) { return calendars.callCloud('GetCommuteAddresses', {}, robot, calendars.READ_TIMEOUT); }
+    // The saved addresses are shown whether or not the cloud answers; it only says if address lookup works.
+    return calendars.callCloud('GetCommuteAddresses', { localFirst: true }, robot, calendars.READ_TIMEOUT)
+        .then(function (result) { return result.available; }, function () { return false; })
+        .then(function (available) { return { available: available, addresses: localFirst.read().commuteAddresses }; });
 }
 
 // Local-first: the cloud only geocodes; the result is saved here. A mode-only change (same address) needs no lookup.

@@ -55,6 +55,12 @@ function importFromCloud (callCloud, robot) {
         });
         write(data);
         return true;
+    }, err => {
+        // The cloud answered that it doesn't know this robot: there is nothing to copy, so go local-first now instead of
+        // retrying (and staying on the cloud) forever. Offline/5xx still retries.
+        if (!err || [401, 403, 404].indexOf(err.status) < 0) throw err;
+        write(Object.assign(load(), read(), { imported: true }));
+        return true;
     });
 }
 module.exports = { enabled: enabled, file: file, read: read, find: find, put: put, importFromCloud: importFromCloud };
