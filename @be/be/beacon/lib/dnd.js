@@ -25,9 +25,12 @@ function set(enabled) {
     return enabled;
 }
 // A skill launch nobody asked for: the action system's greeting when someone walks up, or a proactive cloud match.
-function silences(options) {
+function isPrivate(jibo) { return !!(jibo && jibo.privacyController && jibo.privacyController.enabled); }
+// Privacy mode is quiet like Do Not Disturb.
+function quiet(jibo) { return isPrivate(jibo) || get(); }
+function silences(options, jibo) {
     if (!options) return false;
     const proactive = (options.nlu && options.nlu.intent === 'proactiveGreeting') || (options.match && options.match.isProactive === true);
-    return !!proactive && get();
+    return !!proactive && quiet(jibo);
 }
-module.exports = { get: get, set: set, silences: silences };
+module.exports = { get: get, set: set, quiet: quiet, silences: silences };

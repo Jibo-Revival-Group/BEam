@@ -610,7 +610,7 @@ class Be {
         return this._skillSwitchScheduler.currentSkillRedirectToken ? this._skillSwitchScheduler.currentSkillRedirectToken.skillSwitchData.skill : null;
     }
     exit(exitingSkill, exitOptions = {}, done = () => { }) {
-        const skipEoS = !!(exitOptions.noElementsOfSurprise || exitOptions.globalNoMatch) || require('../beacon/lib/dnd').get();
+        const skipEoS = !!(exitOptions.noElementsOfSurprise || exitOptions.globalNoMatch) || require('../beacon/lib/dnd').quiet(jibo);
         const currentSkill = this._skillSwitchScheduler.currentSkillRedirectToken ? this._skillSwitchScheduler.currentSkillRedirectToken.skillSwitchData.skill : null;
         if (exitingSkill !== currentSkill) {
             this.log.warn(`Trying to call Be#exit from non-current skill ${exitingSkill}. Current skill is ${currentSkill}`);

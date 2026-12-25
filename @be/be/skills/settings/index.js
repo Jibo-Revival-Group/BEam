@@ -556,6 +556,14 @@ class PrivacyController {
         this.brightness = PRIVACY_MIN_BRIGHTNESS;
         this.fadingUp = true;
         this.updateIndicator = this.updateIndicator.bind(this);
+        // Every skill that opens sets its own attention mode, which would turn him to faces and sounds again.
+        const expression = jibo.expression;
+        ['setAttentionMode', 'pushAttentionMode'].forEach((name) => {
+            const original = expression && expression[name];
+            if (original) {
+                expression[name] = (mode) => original.call(expression, this.enabled ? expression.AttentionMode.OFF : mode);
+            }
+        });
     }
     enable() {
         if (jibo.agentModeRuntime) jibo.agentModeRuntime.leave();

@@ -2090,6 +2090,9 @@ class CircadianManager {
         }
     }
     noiseHandler(data) {
+        if (jibo.privacyController && jibo.privacyController.enabled) {
+            return;
+        }
         const state = this.getCurrentCircadianState();
         if (state !== jibo_common_types_1.CircadianState.WAKING_UP && state !== jibo_common_types_1.CircadianState.DAYTIME_NAP) {
             return;
