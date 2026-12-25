@@ -1340,7 +1340,7 @@ input[type="file"]::file-selector-button { margin-right: 12px; padding: 8px 16px
 .plex-code { font-family: var(--round); font-size: 40px; letter-spacing: 0.2em; margin: 0 0 12px; color: var(--accent, #0a9ed8); }
 #plex-search { flex: 1; min-width: 0; }
 
-/* Status: the 5x1 / Local switch. mode-switch.js sets each layer's transform and opacity; the loops here are only decoration. */
+/* More: the 5x1 / Local switch. mode-switch.js sets each layer's transform and opacity; the loops here are only decoration. */
 .mode-card { padding: 0; overflow: hidden; --sky-top: #0a9ed8; --sky-low: #aeeaf8; --cloud: #fff; --cloud-shade: #c9ecf8; }
 :root[data-appearance="dark"] .mode-card { --sky-top: #0b3f68; --sky-low: #2f8fb0; --cloud: #dff1f9; --cloud-shade: #9cc9de; }
 .mode-scene { position: relative; height: 330px; overflow: hidden; background: var(--sky-low); contain: strict; }

@@ -170,7 +170,6 @@
     }
 
     var modeSwitch = window.BEaconMode.create(api);
-    function loadStatusPage () { return Promise.all([loadStatus(), modeSwitch.load()]); }
 
     /* ---------------------------------------------------------------- photos */
 
@@ -308,7 +307,7 @@
     }
 
     function loadEtc () {
-        return Promise.all([loadCameraStreamSetting(), loadAutoUpdate(), loadJiboSync(), loadLanguage(), loadWakeTime(), loadFavorite(), loadCaptions(), loadSkillOffers(), loadAdvancedSecurity(), loadTailscale(), loadBeaconPassword(), loadBluetoothChime(), loadPlex(), window.BEaconAgent ? window.BEaconAgent.load() : Promise.resolve()]);
+        return Promise.all([modeSwitch.load(), loadCameraStreamSetting(), loadAutoUpdate(), loadJiboSync(), loadLanguage(), loadWakeTime(), loadFavorite(), loadCaptions(), loadSkillOffers(), loadAdvancedSecurity(), loadTailscale(), loadBeaconPassword(), loadBluetoothChime(), loadPlex(), window.BEaconAgent ? window.BEaconAgent.load() : Promise.resolve()]);
     }
 
     // Jibo's speech language: saved as soon as it is chosen; on failure the switch goes back.
@@ -1409,7 +1408,7 @@
     };
 
     var loaders = {
-        status: loadStatusPage,
+        status: loadStatus,
         screen: loadScreen,
         photos: loadPhotos,
         people: loadPeople,
@@ -1485,7 +1484,7 @@
     }
 
     var actions = {
-        'refresh-status': loadStatusPage,
+        'refresh-status': loadStatus,
         'screen-refresh': loadScreen,
         'screen-fullscreen': function () {
             var frame = $('#screen-frame');
@@ -1791,7 +1790,7 @@
             setLive(true);
             var skill = $('#status-skill .value'); if (skill) { skill.textContent = data.skill || 'Unknown'; }   // keep the running skill current
         }).catch(function () { setLive(false); });
-        if (state.panel === 'status') { modeSwitch.load().catch(function () {}); }   // an outage can start or end
+        if (state.panel === 'etc') { modeSwitch.load().catch(function () {}); }   // an outage can start or end
     }, 15000);
 
     bindScreenInput();

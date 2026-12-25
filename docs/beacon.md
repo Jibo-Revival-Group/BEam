@@ -18,7 +18,7 @@ way the Skills Service Manager on port 8779 is already open.
 
 | Panel | Status |
 |-------|--------|
-| Status | The 5x1 / Local switch, version, network address, uptime; Advanced for folders |
+| Status | Version, network address, uptime; Advanced for folders |
 | Screen | Live view of Jibo's 1280×720 face; tap/drag to touch; swipe down to leave a skill |
 | Music | Full library management: albums, uploads, covers, rename, delete |
 | Photos | View saved robot photos, download originals, delete local copies |
@@ -233,7 +233,7 @@ The speech engine's word times decide when each caption shows, and sentences and
 
 ## 5x1 or Local
 
-The big switch at the top of Status (and **5x1 or Local** on Jibo's own BEacon screen) chooses what understands Jibo. It
+The big switch at the top of More (and **5x1 or Local** on Jibo's own BEacon screen) chooses what understands Jibo. It
 replaces Settings › Speech and Settings › Airplane mode.
 
 - **5x1** (default): the 5x1 servers. If they or the internet can't be reached, Jibo uses local mode until they answer again,

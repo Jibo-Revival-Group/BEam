@@ -1,4 +1,4 @@
-/* The 5x1 / Local switch on the Status page. Springs move the thumb and the scene behind it; only transforms and opacity change. */
+/* The 5x1 / Local switch at the top of More. Springs move the thumb and the scene behind it; only transforms and opacity change. */
 (function () {
     'use strict';
     var NAMES = { '5x1': '5x1', local: 'Local' };
