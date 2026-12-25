@@ -37,6 +37,8 @@ function room(ctx, w, h) { // painted at half size
     ctx.fillStyle = '#4A2029'; ctx.fillRect(490, 0, 4, 44); ctx.fillStyle = '#F0843F'; ctx.beginPath(); ctx.arc(492, 76, 34, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#FFF0B8'; art.rounded(ctx, 476, 73, 32, 9, 4); ctx.fill();
 }
 
+let agreed = false; // said yes to the warning: the switch slides over once its screen is back
+
 // data: what GET /api/mode said.
 module.exports = (app, data, back) => {
     const node = (x, y, w, h, paint) => ({ x: x, y: y, w: w, h: h, paint: paint });
@@ -73,11 +75,15 @@ module.exports = (app, data, back) => {
         sparks.forEach((n, i) => put(n, bx + Math.cos(i * 0.785) * (120 + out * 170), MIDDLE + Math.sin(i * 0.785) * (50 + out * 130), burst < 1 ? 1 - burst : 0, 1.2 - out * 0.8));
     }
     function use(d) { const was = JSON.stringify(data); Object.assign(data, d); to = data.mode === 'local' ? 1 : 0; moving = true; if (was !== JSON.stringify(data)) { words.concat(plain, inked).forEach(n => n.repaint()); } }
-    function choose(side) {
+    function choose(side, sure) {
         const mode = side ? 'local' : '5x1'; moving = true;
         if (saving) { return; }
         if (mode === data.mode) { slide.v += side ? -2.2 : 2.2; return; } // a nudge: nothing to change
         if (side && !data.installed) { slide.v += 2.2; app.ui.toast(WORDS.missing); return; }
+        if (side && !sure) {
+            app.go('confirm', { section: 'jibo', side: { icon: 'home' }, title: 'Switch to Local?', text: 'Local can do much less than 5x1 and is less accurate. Bug fixes also arrive a lot later than on 5x1.', yes: 'Use Local', no: 'Stay on 5x1', run: () => { agreed = true; } });
+            return;
+        }
         saving = true; to = side; landed = false; blink = 0;
         app.api('POST', 'mode', { mode: mode }).then(d => { saving = false; use(d); }, err => { saving = false; landed = true; blink = 0; use(err.status === 409 ? { installed: false } : {}); if (!app.closed) { app.ui.toast(err.status === 409 ? WORDS.missing : 'That didn\u2019t save, so Jibo is still using ' + (data.mode === 'local' ? 'Local' : '5x1') + '.'); } });
     }
@@ -89,6 +95,7 @@ module.exports = (app, data, back) => {
     const spring = (s, goal, stiff, damp, dt) => { s.v += ((goal - s.x) * stiff - s.v * damp) * dt; s.x += s.v * dt; };
     const screen = { color: '#07466E', back: back, nodes: [sky].concat(clouds, home, dive, eye, p.title('5x1 or Local', 160, 700), track, ring, sparks, thumb, plain, inked, words, touch, p.back(back)) };
     screen.tick = ms => {
+        if (agreed) { agreed = false; choose(1, true); }
         if (Date.now() > next && !saving && !held) { next = Date.now() + 10000; app.get('mode').then(d => { if (!saving && !held && app.ui.screen === screen) { use(d); } }, () => {}); } // an outage can start or end
         if (!moving && !held) { return; }
         for (let left = ms / 1000; left > 0; left -= 0.01) { const dt = Math.min(0.01, left); if (!held) { spring(slide, to, 210, 17, dt); } spring(scene, held ? clamp(slide.x, 0, 1) : to, 34, 11.2, dt); }

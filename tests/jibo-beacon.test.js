@@ -76,9 +76,11 @@ run.then(() => check('photo', 'p2')).then(s => {
     const start = () => check('mode').then(s => { // pretend sprites, as drawn by ui.js
         s.nodes.forEach(n => { n.sprite = { transform: {}, scale: { set: function (x, y) { this.x = x; this.y = y; } } }; }); s.touch = s.nodes.filter(n => n.drag)[0]; s.thumb = s.nodes[s.nodes.findIndex(n => n.w === 368)]; run(s, 100); return s; });
     let fail = null; app.api = (method, name, body) => { sent.push(body.mode); return fail ? Promise.reject(fail) : Promise.resolve({ mode: body.mode, installed: true, running: true, outage: null }); }; app.ui = { toast: t => said.push(t) };
+    let warned = null; app.go = (name, o) => { warned = o; };
     return start().then(s => {
         const left = s.thumb.sprite.x; s.touch.tap(100); run(s, 3000); assert.deepStrictEqual(sent, [], 'already on 5x1'); assert.strictEqual(s.thumb.sprite.x, left);
-        s.touch.tap(700); return later().then(() => { run(s, 3000); assert.deepStrictEqual(sent, ['local']); assert.strictEqual(s.thumb.sprite.x, left + 400); fail = new Error('no');
+        s.touch.tap(700); assert.deepStrictEqual(sent, [], 'asks first'); warned.run(); // Use Local, which goes back to the switch
+        return start().then(again => { s = again; return later(); }).then(() => { run(s, 3000); assert.deepStrictEqual(sent, ['local']); assert.strictEqual(s.thumb.sprite.x, left + 400); fail = new Error('no');
             for (let i = 0; i < 20; i++) { s.touch.drag(-20); s.tick(16); } s.touch.drop(); return later(); }).then(() => { run(s, 3000);
             assert.deepStrictEqual(sent, ['local', '5x1']); assert.ok(/still using Local/.test(said.pop())); assert.strictEqual(s.thumb.sprite.x, left + 400, 'snaps back'); });
     }).then(() => { API.mode = { mode: '5x1', installed: false, running: false, outage: null }; return start(); }).then(s => {

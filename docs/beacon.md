@@ -241,7 +241,7 @@ replaces Settings › Speech and Settings › Airplane mode.
 - **Local**: Jibo understands a set of commands and questions himself and nothing said goes to 5x1. Things like weather and
   news are still looked up on the web. Without the recognizer's files on the robot, Local can't be chosen.
 
-It slides, drags, and takes a tap or the arrow keys. A choice that doesn't save slides back with a message. With reduced motion
+Switching to Local asks first, since it does less and gets fixes later. It slides, drags, and takes a tap or the arrow keys. A choice that doesn't save slides back with a message. With reduced motion
 on, it changes at once. Web: `public/mode-switch.js` and the `.mode-*` rules in `app.css`; Jibo: `skills/settings/beacon/mode.js`.
 
 `GET /api/mode` returns `{mode: '5x1'|'local', installed, running, outage: null|'internet'|'servers'}`; `POST /api/mode` with

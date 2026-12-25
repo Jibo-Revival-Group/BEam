@@ -82,9 +82,15 @@
             else if (data.mode === 'local' && !data.running) { say('Jibo is getting ready. This can take a minute.'); }
             else { say(''); }
         }
-        function choose (mode) {
+        function choose (mode, sure) {
             if (saving || !data) { return; }
             if (mode === data.mode || (mode === 'local' && !data.installed)) { thumb.v += to ? -2.2 : 2.2; show(data.mode); return; } // a nudge: nothing to change
+            if (mode === 'local' && !sure) {
+                show(data.mode);
+                window.BEaconDialog.ask({ title: 'Switch to Local?', text: 'Local can do much less than 5x1 and is less accurate. Bug fixes also arrive a lot later than on 5x1.', ok: 'Use Local', cancel: 'Stay on 5x1' })
+                    .then(function (yes) { if (yes) { choose('local', true); buttons[to].focus(); } });
+                return;
+            }
             var was = data;
             saving = true; card.classList.add('is-saving'); card.classList.remove('is-outage'); say(''); show(mode);
             api('POST', '/api/mode', { mode: mode }).then(function (next) { render(next); }, function (err) {
@@ -101,7 +107,7 @@
         root.addEventListener('keydown', function (event) {
             var next = { ArrowLeft: 0, ArrowUp: 0, Home: 0, ArrowRight: 1, ArrowDown: 1, End: 1 }[event.key];
             if (next === undefined) { return; }
-            event.preventDefault(); choose(buttons[next].getAttribute('data-value')); buttons[to].focus();
+            event.preventDefault(); choose(buttons[next].getAttribute('data-value')); if (saving) { buttons[to].focus(); } // else the warning has the focus
         });
         root.addEventListener('pointerdown', function (event) {
             dragged = false;
