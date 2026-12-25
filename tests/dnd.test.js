@@ -26,6 +26,11 @@ try {
     assert.strictEqual(dnd.silences(undefined), false);
     dnd.set(false);
     assert.strictEqual(load().get(), false);
+    const on = { privacyController: { enabled: true } }, off = { privacyController: { enabled: false } };
+    assert.strictEqual(dnd.silences(greeting, on), true, 'privacy mode silences the walk-up greeting');
+    assert.strictEqual(dnd.silences(cloudOffer, on), true);
+    assert.strictEqual(dnd.silences(alarm, on), false, 'alarms still ring in privacy mode');
+    assert.strictEqual(dnd.silences(greeting, off), false);
     for (const value of [undefined, null, 'true', 1]) assert.throws(() => dnd.set(value), error => error.status === 400);
     fs.writeFileSync(path.join(directory, 'dnd.json'), 'invalid');
     assert.strictEqual(dnd.get(), false, 'a corrupt file reads as off');
@@ -33,10 +38,10 @@ try {
     // Be gates every unsolicited path on it: Elements of Surprise after a skill, action-system and cloud launches.
     // (skill-registry replaces Be's own relaunch and action-system handlers at boot, so the launch gates live there.)
     const be = fs.readFileSync(path.join(__dirname, '../@be/be/lib/Be.js'), 'utf8');
-    assert(/const skipEoS = [^\n]*\|\| require\('\.\.\/beacon\/lib\/dnd'\)\.get\(\);/.test(be), 'no surprises while DND is on');
+    assert(/const skipEoS = [^\n]*\|\| require\('\.\.\/beacon\/lib\/dnd'\)\.quiet\(jibo\);/.test(be), 'no surprises while DND is on');
     const registry = fs.readFileSync(path.join(__dirname, '../@be/be/skill-registry.js'), 'utf8');
-    assert(/skillRelaunch\.on\(\(data\) => {\s*if \(require\('\.\/beacon\/lib\/dnd'\)\.silences\(data\)\)/.test(registry), 'cloud launches checked');
-    assert(/return new Promise\(\(resolve\) => {\s*if \(require\('\.\/beacon\/lib\/dnd'\)\.silences\(skillData\)\)/.test(registry), 'action-system switches checked');
+    assert(/skillRelaunch\.on\(\(data\) => {\s*if \(require\('\.\/beacon\/lib\/dnd'\)\.silences\(data, jibo\)\)/.test(registry), 'cloud launches checked');
+    assert(/return new Promise\(\(resolve\) => {\s*if \(require\('\.\/beacon\/lib\/dnd'\)\.silences\(skillData, jibo\)\)/.test(registry), 'action-system switches checked');
     const shade = fs.readFileSync(path.join(__dirname, '../@be/be/skills/idle/shortcuts.js'), 'utf8');
     assert(/label: 'Do Not Disturb', go: \(\) => this\.toggleDnd\(\)/.test(shade), 'shade has the toggle');
     assert(fs.existsSync(path.join(__dirname, '../@be/be/skills/idle/res/dnd.png')), 'moon glyph ships');
