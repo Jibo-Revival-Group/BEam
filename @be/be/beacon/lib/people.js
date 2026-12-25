@@ -4,8 +4,8 @@
  * Loop / People panel — local Knowledge Base loop roster management.
  *
  * BEacon owns household CRUD (add / rename / remove / profile photo).
- * Phonetic-name edits still go through jibo.kb.loop.setPhoneticName so SSM
- * keeps cloud enrollment in sync. BEefy recognizes people from
+ * Names are saved straight to the person: jibo.kb.loop.setPhoneticName can save
+ * an older copy over newer edits and the photo. BEefy recognizes people from
  * runtime.loop.users on each speech turn. Personal calendars are saved
  * from this panel through the robot's cloud credentials.
  */
@@ -263,22 +263,6 @@ function parseBirthday (value) {
     return ms;
 }
 
-// setPhoneticName goes through the loop service, which rewrites the member node from its own (older)
-// copy: it drops data.birthday and puts back the old name and gender. Put the saved values back afterwards.
-const KEPT_FIELDS = ['firstName', 'lastName', 'gender', 'birthday'];
-function keepFields (jibo, memberId, saved) {
-    return getUserNode(jibo, memberId).then((looper) => {
-        const data = looper.data || (looper.data = {});
-        const changed = KEPT_FIELDS.filter((key) => data[key] !== saved[key]);
-        if (!changed.length) return null;
-        changed.forEach((key) => {
-            if (saved[key] === undefined) delete data[key];
-            else data[key] = saved[key];
-        });
-        return asPromise((cb) => looper.save(cb));
-    }).catch(() => null);
-}
-
 function updateMember (memberId, fields) {
     if (!memberId) throw fail('memberId is required.', 400);
     const jibo = ensureRobot();
@@ -307,15 +291,7 @@ function updateMember (memberId, fields) {
                 if (birthday === null) delete data.birthday;
                 else data.birthday = birthday;
             }
-            return asPromise((cb) => looper.save(cb)).then(() => {
-                // Mirror phonetic edits through SSM so cloud enrollment stays aligned.
-                if (fields && Object.prototype.hasOwnProperty.call(fields, 'phoneticName')) {
-                    return asPromise((cb) => {
-                        jibo.kb.loop.setPhoneticName(memberId, data.phoneticName || '', cb);
-                    }).catch(() => null).then(() => keepFields(jibo, memberId, data));
-                }
-                return null;
-            }).then(() => list());
+            return asPromise((cb) => looper.save(cb)).then(() => list());
         });
     });
 }
@@ -523,15 +499,6 @@ function setEnrolled (memberId, flags) {
     });
 }
 
-function setPhoneticName (memberId, phoneticName) {
-    if (!memberId) throw fail('memberId is required.', 400);
-    const value = phoneticName == null ? '' : String(phoneticName);
-    const jibo = ensureRobot();
-    return jibo.kb.onInit().then(() => {
-        return asPromise((cb) => jibo.kb.loop.setPhoneticName(memberId, value, cb));
-    }).then(() => list());
-}
-
 // In Be the loop KB is served by the robot's KB service, so a photo is an http://127.0.0.1 URL, not a file.
 function fetchLocal (address) {
     return new Promise((resolve, reject) => {
@@ -614,7 +581,6 @@ module.exports = {
     setRobotBirthday,
     removeMember,
     setOwner,
-    setPhoneticName,
     setEnrolled,
     readPhoto,
     setPhoto,

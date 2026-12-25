@@ -75,4 +75,11 @@ assert.deepStrictEqual(r.removes, [], 'removing everyone here is refused');
 r = merge.plan({ people: [person('l', 'Ann', 'Lee', {}), bob('lb')] }, [{ people: [person('c', 'Cy', 'Lee', {})], tombstones: { 'ann lee': NOW - DAY } }], NOW);
 assert.deepStrictEqual(r.removes, ['l'], 'removing some people still works');
 
+// Trained again on one robot: that name and photo replace the old ones, and never the other way round.
+const old = person('l', 'Ann', 'Lee', { phoneticName: 'english', nameAt: 0, hasPhoto: true, photoAt: 5 });
+const trained = person('x', 'Ann', 'Lee', { phoneticName: 'ann', nameAt: 9, hasPhoto: true, photoAt: 9 });
+r = merge.plan({ people: [old] }, [{ people: [trained] }], NOW);
+assert.deepStrictEqual(r.imports.map((i) => [i.localId, i.phoneticName, i.nameAt, i.photo, i.photoAt]), [['l', 'ann', 9, true, 9]]);
+assert.deepStrictEqual(merge.plan({ people: [trained] }, [{ people: [old] }], NOW).imports, [], 'the older copy never wins');
+
 console.log('jibosync merge ok');

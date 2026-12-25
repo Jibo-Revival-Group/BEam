@@ -753,16 +753,6 @@
                 nameRow.appendChild(gender);
                 card.appendChild(nameRow);
 
-                var phoneticRow = el('div', 'setting-row');
-                var phonetic = document.createElement('input');
-                phonetic.type = 'text';
-                phonetic.className = 'people-phonetic';
-                phonetic.placeholder = 'Phonetic name (spoken)';
-                phonetic.value = member.phoneticName || '';
-                phonetic.setAttribute('data-member-id', member.id);
-                phoneticRow.appendChild(phonetic);
-                card.appendChild(phoneticRow);
-
                 var birthdayRow = el('label', 'setting-row people-birthday-row', 'Birthday');
                 var birthday = document.createElement('input');
                 birthday.type = 'date';
@@ -1514,9 +1504,10 @@
             // Deliberately discouraging: these settings can cut Jibo off from 5x1 or stop him moving.
             return ask({ title: 'These settings are for developers', danger: true, cancel: 'Take me back', ok: 'Open Advanced',
                 text: 'Most people never need anything here. Changing these can stop Jibo from understanding you, updating or moving. 5x1 can’t help fix anything that breaks because of a change made here.',
-                check: 'I understand I might break Jibo' }).then(function (answer) {
+                input: { label: 'Passcode', placeholder: '4-digit passcode' } }).then(function (answer) {
                 if (!answer) { return; }
-                if (!answer.checked) { toast('Tick “I understand I might break Jibo” to open Advanced.', 'error'); return; }
+                // Keeps people from wandering in; anyone can read it in this file, so it isn't security.
+                if (answer.value !== '1343') { toast('That passcode isn’t right.', 'error'); return; }
                 return openAdvanced();
             });
         },
@@ -1576,7 +1567,6 @@
             var first = document.querySelector('.people-first[data-member-id="' + memberId + '"]');
             var last = document.querySelector('.people-last[data-member-id="' + memberId + '"]');
             var gender = document.querySelector('.people-gender[data-member-id="' + memberId + '"]');
-            var phonetic = document.querySelector('.people-phonetic[data-member-id="' + memberId + '"]');
             var birthday = document.querySelector('.people-birthday[data-member-id="' + memberId + '"]');
             var firstName = first ? first.value.trim() : '';
             if (!firstName) {
@@ -1588,7 +1578,6 @@
                 firstName: firstName,
                 lastName: last ? last.value.trim() : '',
                 gender: gender ? gender.value : 'unknown',
-                phoneticName: phonetic ? phonetic.value : '',
                 birthday: birthday ? birthday.value : ''
             }).then(function (data) {
                 toast('Person updated.', 'ok');
@@ -1733,18 +1722,6 @@
                     toast('Profile photo cleared.', 'ok');
                     renderPeople(data);
                 });
-        },
-        'save-phonetic': function (button) {
-            var memberId = button && button.getAttribute('data-member-id');
-            if (!memberId) { return; }
-            var input = document.querySelector('.people-phonetic[data-member-id="' + memberId + '"]');
-            var phoneticName = input ? input.value : '';
-            api('POST', '/api/people/phonetic-name', { id: memberId, phoneticName: phoneticName })
-                .then(function (data) {
-                    toast('Phonetic name saved.', 'ok');
-                    renderPeople(data);
-                })
-                .catch(reportError);
         },
         'add-store': themeUI.addSource,
         'close-theme-details': themeUI.closeDetails

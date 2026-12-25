@@ -487,6 +487,8 @@ const routes = {
 
     'PUT /api/people': guard((req, res) => {
         return u.readJson(req).then((body) => {
+            // Jibo learns names in Introductions; a page left open would send back the old one.
+            if (body) delete body.phoneticName;
             return sendPeople(res, people.updateMember(body && body.id, body));
         });
     }),
@@ -526,12 +528,6 @@ const routes = {
 
     'DELETE /api/people/photo': guard((req, res, query) => {
         return sendPeople(res, people.clearPhoto(query && query.id));
-    }),
-
-    'POST /api/people/phonetic-name': guard((req, res) => {
-        return u.readJson(req).then((body) => {
-            return sendPeople(res, people.setPhoneticName(body && body.id, body && body.phoneticName));
-        });
     }),
 
     'GET /api/screen': guard((req, res) => {

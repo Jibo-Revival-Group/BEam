@@ -15,14 +15,14 @@ let nextId = 1;
 
 // One simulated robot: people (KB), face/voice store (BEnch helper), jibo services, BEacon peer endpoints.
 function robot (name, members, enrolled) {
-    const r = { name: name, members: members, faces: {}, voices: {}, photos: {}, calls: [], settings: {}, cloudDown: false };
+    const r = { name: name, members: members, faces: {}, voices: {}, photos: {}, photoSaves: {}, calls: [], settings: {}, cloudDown: false };
     Object.keys(enrolled || {}).forEach((id) => {
         if (enrolled[id].face) r.faces[id] = { examples: 5, last: enrolled[id].face, blob: 'face of ' + id };
         if (enrolled[id].voice) r.voices[id] = { stamp: enrolled[id].voice, blob: 'voice of ' + id };
     });
     const find = (id) => r.members.filter((m) => m.id === id)[0];
     r.people = {
-        list: () => Promise.resolve({ members: r.members.map((m) => Object.assign({ hasPhoto: !!r.photos[m.id] }, m)) }),
+        list: () => Promise.resolve({ members: r.members.map((m) => Object.assign({ hasPhoto: !!r.photos[m.id], photoUrl: r.photos[m.id] ? '/photo?v=' + (r.photoSaves[m.id] || 0) : null }, m)) }),
         findMember: (id) => Promise.resolve({ member: find(id) }),
         readPhoto: (id) => (r.photos[id] ? Promise.resolve(Buffer.from(r.photos[id])) : Promise.reject(new Error('no photo'))),
         createMember: (fields) => {
@@ -30,7 +30,7 @@ function robot (name, members, enrolled) {
             r.members.push({ id: id, firstName: fields.firstName, lastName: fields.lastName, gender: fields.gender, type: 'member', status: 'accepted', created: clock });
             return Promise.resolve(id);
         },
-        setPhoto: (id, buf) => { r.photos[id] = buf.toString(); return Promise.resolve(); },
+        setPhoto: (id, buf) => { r.photos[id] = buf.toString(); r.photoSaves[id] = (r.photoSaves[id] || 0) + 1; r.calls.push('photo ' + id); return Promise.resolve(); },
         updateMember: (id, fields) => { Object.assign(find(id), fields); return Promise.resolve(); },
         setEnrolled: (id, flags) => { r.calls.push(Object.keys(flags).map((k) => k + ' flag ' + id).join()); find(id).enrolled = Object.assign({}, find(id).enrolled, flags); return Promise.resolve(); },
         setOwner: (id) => { r.members.forEach((m) => { if (m.type === 'owner') m.type = 'member'; }); find(id).type = 'owner'; r.calls.push('owner ' + id); return Promise.resolve(); },
@@ -184,6 +184,24 @@ Promise.all([start(A, peerB), start(B, peerA)]).then(() => A.sync.sync('before a
     const zaneA = A.members.filter((m) => m.firstName === 'Zane')[0].id;
     assert.deepStrictEqual([last.errors, A.settings[zaneA].work], [[], '2 Park Ave, Boston, MA'], 'A keeps its own newer address');
 
+    // B learns the name again and gets a new photo: both replace A's old ones, and nothing is sent back.
+    const zaneB = B.members.filter((m) => m.id === 'zane-b')[0];
+    A.members.filter((m) => m.id === zaneA)[0].phoneticName = 'english';
+    clock += 1000;
+    return A.sync.info().then(() => B.sync.info()).then(() => {
+        clock += 60000;
+        zaneB.phoneticName = 'zain'; B.people.setPhoto('zane-b', Buffer.from('new jpeg'));
+        return B.sync.info();
+    }).then(() => A.sync.sync('trained on B')).then(() => {
+        assert.strictEqual(A.members.filter((m) => m.id === zaneA)[0].phoneticName, 'zain', 'the newly trained name wins');
+        assert.strictEqual(A.photos[zaneA], 'new jpeg', 'the new photo replaces the old one');
+        clock += 60000; A.calls = []; B.calls = [];
+        return B.sync.sync('back').then(() => A.sync.sync('back'));
+    }).then((last) => {
+        assert.strictEqual(zaneB.phoneticName, 'zain', 'A never sends the old name back');
+        assert.deepStrictEqual([last.imported, A.calls, B.calls], [0, [], []], 'no ping-pong');
+    });
+}).then(() => {
     // Mom enrolls her face and voice on B: A picks them up into its own Mom.
     B.faces['mom-b'] = { examples: 5, last: clock, blob: 'face of mom-b' };
     B.voices['mom-b'] = { stamp: clock, blob: 'voice of mom-b' };

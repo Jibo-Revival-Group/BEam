@@ -142,7 +142,7 @@ function create (deps) {
     let changeTimer = null;
 
     function loadState () {
-        const blank = { tombstones: {}, keys: null, signature: null, synced: null, last: null, cluster: null, settings: {} };
+        const blank = { tombstones: {}, keys: null, signature: null, synced: null, last: null, cluster: null, settings: {}, stamps: {} };
         try { return Object.assign(blank, JSON.parse(fs.readFileSync(statePath, 'utf8'))); } catch (err) { return blank; }
     }
     function saveState () {
@@ -158,10 +158,31 @@ function create (deps) {
             const sum = r[1];
             return (r[0].members || []).filter((m) => !m.isJibo && m.status !== 'removed' && m.status !== 'declined').map((m) => ({
                 id: m.id, firstName: m.firstName, lastName: m.lastName, gender: m.gender, phoneticName: m.phoneticName || null,
-                hasPhoto: !!m.hasPhoto, owner: m.type === 'owner', created: m.created || 0,
+                hasPhoto: !!m.hasPhoto, photoUrl: m.photoUrl || null, owner: m.type === 'owner', created: m.created || 0,
                 face: sum.faces[m.id] || null, voice: sum.voices[m.id] || null
             }));
+        }).then(noteStamps);
+    }
+
+    // When each person's photo and trained name last changed here. Like report settings, first seen counts as old (0).
+    function noteStamps (list) {
+        const next = {};
+        list.forEach((p) => {
+            const old = state.stamps[p.id], at = (value, field) => (old ? (old[field] === value ? old[field + 'At'] : now()) : 0);
+            const photo = p.photoUrl || null, name = p.phoneticName || null;
+            next[p.id] = { photo: photo, photoAt: at(photo, 'photo'), name: name, nameAt: at(name, 'name') };
+            p.photoAt = next[p.id].photoAt; p.nameAt = next[p.id].nameAt;
         });
+        state.stamps = next;
+        return list;
+    }
+    // A copy from another robot keeps that robot's time, or the two would send it back and forth.
+    function keepStamps (list, copied) {
+        copied.forEach((c) => {
+            const p = list.filter((x) => x.id === c.id)[0], stamp = state.stamps[c.id];
+            if (p) p[c.field + 'At'] = stamp[c.field + 'At'] = c.at;
+        });
+        return list;
     }
 
     // Removed here = gone from the snapshot: remember the name so other robots remove them too.
@@ -176,7 +197,7 @@ function create (deps) {
             }
         });
         state.keys = keys;
-        state.signature = crypto.createHash('sha1').update(JSON.stringify(list.map((p) => [p.id, merge.personKey(p), p.face, p.voice, p.phoneticName, p.hasPhoto, p.owner]))).digest('hex');
+        state.signature = crypto.createHash('sha1').update(JSON.stringify(list.map((p) => [p.id, merge.personKey(p), p.face, p.voice, p.phoneticName, p.photoUrl, p.owner]))).digest('hex');
     }
 
     /**
@@ -356,6 +377,7 @@ function create (deps) {
     // --- applying a plan
     function apply (plan, peers) {
         const done = { imported: 0, removed: 0, settings: 0, errors: [] };
+        const copied = [];
         const byKey = {};
         const items = [];
         const extras = [];
@@ -370,7 +392,8 @@ function create (deps) {
                     const created = id ? Promise.resolve(id) : people.createMember(it.fields).then((newId) => { byKey[it.key] = newId; return newId; });
                     return created.then((localId) => {
                         if (remote && (it.face || it.voice)) items.push({ id: localId, from: it.remoteId, face: it.face ? remote.face : null, voice: it.voice ? remote.voice : null });
-                        extras.push({ id: localId, photo: it.photo && remote ? remote.photo : null, phoneticName: it.phoneticName });
+                        extras.push({ id: localId, photo: it.photo && remote ? remote.photo : null, photoAt: it.photoAt, phoneticName: it.phoneticName, nameAt: it.nameAt });
+                        if (it.photo && !(remote && remote.photo)) done.errors.push(it.key + ': the photo could not be read on ' + peer.robotId);
                         done.imported++;
                     });
                 });
@@ -395,15 +418,21 @@ function create (deps) {
                 return steps;
             }).catch((err) => done.errors.push('faces/voices: ' + errorText(err)));
         });
-        chain = chain.then(() => Promise.all(extras.map((x) => Promise.resolve()
-            .then(() => (x.photo ? people.setPhoto(x.id, Buffer.from(x.photo, 'base64')) : null))
-            .then(() => (x.phoneticName ? people.updateMember(x.id, { phoneticName: x.phoneticName }) : null))
-            .catch((err) => done.errors.push('photo/name: ' + err.message)))));
+        // One at a time: two saves of the same person would each write their own copy.
+        chain = chain.then(() => {
+            let steps = Promise.resolve();
+            extras.forEach((x) => {
+                const copy = (field, at, save) => { steps = steps.then(save).then(() => { copied.push({ id: x.id, field: field, at: at }); }).catch((err) => done.errors.push(field + ': ' + errorText(err))); };
+                if (x.phoneticName) copy('name', x.nameAt, () => people.updateMember(x.id, { phoneticName: x.phoneticName }));
+                if (x.photo) copy('photo', x.photoAt, () => people.setPhoto(x.id, Buffer.from(x.photo, 'base64')));
+            });
+            return steps;
+        });
         chain = chain.then(() => {
             const owner = plan.setOwner && (plan.setOwner.id || byKey[plan.setOwner.key]);
             return owner ? people.setOwner(owner).catch((err) => done.errors.push('owner: ' + err.message)) : null;
         });
-        chain = chain.then(() => snapshot()).then((list) => {
+        chain = chain.then(() => snapshot()).then((list) => keepStamps(list, copied)).then((list) => {
             let rm = Promise.resolve();
             plan.removes.forEach((id) => {
                 const p = list.filter((x) => x.id === id)[0];

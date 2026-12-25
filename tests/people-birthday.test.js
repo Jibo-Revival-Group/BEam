@@ -9,9 +9,8 @@ const fakeJibo = { kb: { onInit: () => Promise.resolve(), loop: {
     getUserNodeById: (id, cb) => cb(null, id === 'zane' ? zane : null),
     loadRoot: cb => cb(null, { data: { id: 'loop' } }),
     loadLoop: cb => cb(null, [zane]),
-    // Like the robot's loop service: the phonetic-name update rewrites the node from its own copy.
-    // Its copy is older, so the gender goes back to what it was (on a real robot too).
-    setPhoneticName: (id, name, cb) => { zane.data = { firstName: zane.data.firstName, type: 'member', gender: 'male', phoneticName: name }; cb(null); }
+    // The loop service would save its own older copy over the person, so People must not call it.
+    setPhoneticName: () => { throw new Error('saved through the loop service'); }
 } } };
 const load = Module._load;
 Module._load = function (request) { return request === 'jibo' ? fakeJibo : load.apply(this, arguments); };

@@ -1069,16 +1069,6 @@ main.is-store { max-width: none; width: 100%; margin: 0; padding: 0 12px 32px; }
     font: inherit;
 }
 
-.people-phonetic {
-    flex: 1;
-    background: var(--pearl);
-    border: 1px solid var(--light-grey);
-    border-radius: var(--radius-input);
-    color: var(--text);
-    font: inherit;
-    padding: 8px 10px;
-}
-
 @media (max-width: 420px) {
     .photos-grid { grid-template-columns: minmax(0, 1fr); }
     .btn-cta { min-width: 0; width: 100%; }
@@ -1197,7 +1187,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
     dl.kv { grid-template-columns: minmax(80px, 100px) minmax(0, 1fr); gap: 10px; }
     .people-add-row > .btn, .people-edit-row > .btn { flex: 1 1 auto; }
     .people-card .setting-row { flex-wrap: wrap; }
-    .people-phonetic { min-width: 0; }
     .album-head { flex-wrap: wrap; row-gap: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {

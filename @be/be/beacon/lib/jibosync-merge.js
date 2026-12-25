@@ -7,7 +7,8 @@
  *  - Placeholder people (BEacon's empty-loop owner "FirstName LastName") are deleted once a real person exists.
  *  - Same name twice on this robot: keep the more complete one (face + voice beats one), then the newer.
  *  - From other robots: face and voice each come from whichever robot enrolled it most recently,
- *    so the merged person is as complete as any copy. Photo and phonetic name fill gaps only.
+ *    so the merged person is as complete as any copy. Photo and trained name: the newest change wins
+ *    (photoAt / nameAt, 0 = there since before JiboSync looked); a tie only fills a gap.
  *  - A person removed on any robot (a tombstone) is removed everywhere unless enrolled or added again later.
  *  - An empty loop never wipes the others: a robot with no people passes on no removals, and removals
  *    never take away every person a robot has.
@@ -40,10 +41,10 @@ function mergeTombstones (lists, now) {
 
 /**
  * local = { people: [person], tombstones: { key: ms } }, peers = [{ robotId, people, tombstones }].
- * person = { id, firstName, lastName, gender, phoneticName, hasPhoto, owner, created (ms),
+ * person = { id, firstName, lastName, gender, phoneticName, nameAt, hasPhoto, photoAt, owner, created (ms),
  *            face: { examples, last (ms) } | null, voice: { stamp (ms) } | null }.
  * Returns { removes: [localId], setOwner: { id } | { key } | null, imports: [...], tombstones }.
- * import = { localId (null = add a new person), peer (index), remoteId, fields, face, voice, photo, phoneticName }.
+ * import = { localId (null = add a new person), peer (index), remoteId, fields, face, voice, photo, photoAt, phoneticName, nameAt }.
  */
 function plan (local, peers, now) {
     now = now || Date.now();
@@ -67,7 +68,7 @@ function plan (local, peers, now) {
         copies.forEach((p) => { if (p !== winner) result.removes.push(p.id); });
     });
 
-    // Other robots: per name, the newest face and the newest voice; fill photo / phonetic gaps.
+    // Other robots: per name, the newest face, voice, photo and trained name.
     const remote = {};
     peers.forEach((peer, i) => real(peer.people).forEach((p) => {
         const key = personKey(p);
@@ -80,12 +81,13 @@ function plan (local, peers, now) {
         const best = copies.slice().sort((a, b) => better(a.p, b.p))[0];
         const face = copies.filter((c) => c.p.face).sort((a, b) => faceStamp(b.p) - faceStamp(a.p))[0];
         const voice = copies.filter((c) => c.p.voice).sort((a, b) => voiceStamp(b.p) - voiceStamp(a.p))[0];
-        const photo = copies.filter((c) => c.p.hasPhoto)[0];
-        const phonetic = copies.filter((c) => c.p.phoneticName)[0];
+        const newest = (at) => (a, b) => (b.p[at] || 0) - (a.p[at] || 0);
+        const photo = copies.filter((c) => c.p.hasPhoto).sort(newest('photoAt'))[0];
+        const phonetic = copies.filter((c) => c.p.phoneticName).sort(newest('nameAt'))[0];
         const wantFace = face && faceStamp(face.p) > (mine ? faceStamp(mine) : 0);
         const wantVoice = voice && voiceStamp(voice.p) > (mine ? voiceStamp(mine) : 0);
-        const wantPhoto = photo && !(mine && mine.hasPhoto);
-        const wantPhonetic = phonetic && !(mine && mine.phoneticName);
+        const wantPhoto = photo && (!(mine && mine.hasPhoto) || (photo.p.photoAt || 0) > (mine.photoAt || 0));
+        const wantPhonetic = phonetic && (!(mine && mine.phoneticName) || (phonetic.p.nameAt || 0) > (mine.nameAt || 0));
         if (mine && !wantFace && !wantVoice && !wantPhoto && !wantPhonetic) return;
         // One import per (name, robot): the robot holding the newest face/voice sends that part.
         const parts = {};
@@ -93,7 +95,7 @@ function plan (local, peers, now) {
             const k = c.peer + ' ' + c.p.id;
             parts[k] = parts[k] || { localId: mine ? mine.id : null, peer: c.peer, remoteId: c.p.id, key: key,
                 fields: { firstName: best.p.firstName, lastName: best.p.lastName, gender: best.p.gender || null },
-                face: false, voice: false, photo: false, phoneticName: null };
+                face: false, voice: false, photo: false, phoneticName: null, photoAt: c.p.photoAt || 0, nameAt: c.p.nameAt || 0 };
             if (what === 'phoneticName') parts[k].phoneticName = c.p.phoneticName;
             else if (what !== 'new') parts[k][what] = true;
         };

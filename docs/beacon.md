@@ -135,8 +135,8 @@ for enrollment.
 
 Face and voice enrollment still happen on-device (Introductions / Who am I).
 BEefy recognizes people from `runtime.loop.users` on each speech turn — it no
-longer owns household CRUD. Phonetic-name edits still go through SSM so cloud
-enrollment stays aligned.
+longer owns household CRUD. Jibo learns how to say a name in Introductions,
+and JiboSync shares the newest one.
 
 Each person card can hold a private iCal URL for that person's personal report.
 BEacon signs the save with `/var/jibo/credentials.json` and sends it to BEefy as
@@ -342,12 +342,11 @@ rather than failing.
 | GET | `/api/people` | Local loop roster + sync diagnostics + calendar status (no saved URLs) |
 | POST | `/api/people` | `{firstName, lastName?, gender?}` — add a member |
 | POST | `/api/people/owner` | `{id}` — make that member the local Loop owner |
-| PUT | `/api/people` | `{id, firstName?, lastName?, gender?, phoneticName?}` — update |
+| PUT | `/api/people` | `{id, firstName?, lastName?, gender?, birthday?}` — update |
 | DELETE | `/api/people?id=` | Remove a member (not owner/robot) |
 | GET | `/api/people/photo?id=` | Serve a local profile photo |
 | PUT | `/api/people/photo?id=` | Raw JPEG body — set profile photo |
 | DELETE | `/api/people/photo?id=` | Clear profile photo |
-| POST | `/api/people/phonetic-name` | `{id, phoneticName}` — spoken name via SSM |
 | PUT | `/api/people/calendar` | `{id, icalUrl, isEnabled}` — save that person's personal-report iCal feed |
 | DELETE | `/api/people/calendar?id=` | Clear that person's calendar feed |
 | POST | `/api/people/calendar/test` | `{id, icalUrl?}` — probe the feed; a blank URL tests the saved one |
