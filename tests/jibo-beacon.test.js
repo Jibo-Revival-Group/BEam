@@ -47,7 +47,7 @@ const skill = key => ({ kind: 'skill', key: key }), theme = key => ({ kind: 'the
 const all = [['home'], ['phone'], ['store'], ['browse', { kind: 'skill' }], ['browse', { kind: 'theme' }], ['browse', { kind: 'skill', find: 'zzz' }], ['mine'], ['item', skill('one')], ['item', skill('two')], ['item', skill('zip')], ['item', theme('look')], ['item', theme('old')], ['about', skill('two')], ['asks', skill('two')], ['asks', skill('far')], ['marks', Object.assign({ then: 'use' }, theme('look'))],
     ['installing'], ['installed', { kind: 'skill', url: 'https://github.com/a/one' }], ['installed', { kind: 'theme', url: 'https://github.com/a/look' }], ['remove', skill('one')], ['remove', theme('look')], ['settings', { key: 'one' }], ['store-link'], ['slider', { name: 'Speed', setting: settings[2], value: 0.3, colors: ['#111111', '#222222'] }],
     ['people'], ['person', 'p1'], ['person', 'p2'], ['photo', 'p1'], ['photo-link', 'p1'], ['camera', 'p1'], ['shot', { id: 'p1', shot: { width: 384, height: 384 } }], ['learn', 'p2'], ['birthday', 'p1'], ['birthday', 'p2'], ['reports'], ['reports', 'p2'], ['news', 'p1'], ['news', 'p2'], ['weather', 'p1'], ['town', 'p1'], ['calendar', 'p1'], ['calendar', 'p2'], ['calendar-link', 'p1'], ['commute', 'p1'], ['commute', 'p2'], ['address', { id: 'p1', what: 'home' }], ['address', { id: 'p2', what: 'work' }], ['address-link', 'mbr-3a15342551d1477ba1ddd5d769c06d23'],
-    ['jibo'], ['wake'], ['favorite'], ['chime'], ['chime-link'], ['music'], ['musicOff'], ['libraries'], ['chat'], ['ai'], ['ai-link'], ['memory'], ['connect'], ['sync'], ['anywhere'], ['privacy'], ['shield'], ['mode'], ['pin'], ['newPin'], ['newPin', '123456'], ['confirm', { section: 'jibo', side: { icon: 'lock' }, title: 'Sure?', yes: 'Yes', run: () => {} }]];
+    ['jibo'], ['wake'], ['favorite'], ['chime'], ['chime-link'], ['music'], ['musicOff'], ['libraries'], ['chat'], ['ai'], ['ai-link'], ['memory'], ['connect'], ['sync'], ['anywhere'], ['privacy'], ['shield'], ['pin'], ['newPin'], ['newPin', '123456'], ['confirm', { section: 'jibo', side: { icon: 'lock' }, title: 'Sure?', yes: 'Yes', run: () => {} }]];
 const run = all.reduce((chain, a) => chain.then(() => check(a[0], a[1])), Promise.resolve());
 
 run.then(() => check('photo', 'p2')).then(s => {
@@ -71,23 +71,14 @@ run.then(() => check('photo', 'p2')).then(s => {
 }).then(() => {
     API.plex = { code: 'WXYZ' }; return check('plex-code');
 }).then(() => {
-    // The 5x1 / Local switch: tap, drag, a failed save, and Local without its files.
-    const sent = [], said = [], run = (s, ms) => { for (let t = 0; t < ms; t += 16) { s.tick(16); } }, later = () => new Promise(r => setTimeout(r, 0));
-    const start = () => check('mode').then(s => { // pretend sprites, as drawn by ui.js
-        s.nodes.forEach(n => { n.sprite = { transform: {}, scale: { set: function (x, y) { this.x = x; this.y = y; } } }; }); s.touch = s.nodes.filter(n => n.drag)[0]; s.thumb = s.nodes[s.nodes.findIndex(n => n.w === 368)]; run(s, 100); return s; });
-    let fail = null; app.api = (method, name, body) => { sent.push(body.mode); return fail ? Promise.reject(fail) : Promise.resolve({ mode: body.mode, installed: true, running: true, outage: null }); }; app.ui = { toast: t => said.push(t) };
-    let warned = null; app.go = (name, o) => { warned = o; };
-    return start().then(s => {
-        const left = s.thumb.sprite.x; s.touch.tap(100); run(s, 3000); assert.deepStrictEqual(sent, [], 'already on 5x1'); assert.strictEqual(s.thumb.sprite.x, left);
-        s.touch.tap(700); assert.deepStrictEqual(sent, [], 'asks first'); warned.run(); // Use Local, which goes back to the switch
-        return start().then(again => { s = again; return later(); }).then(() => { run(s, 3000); assert.deepStrictEqual(sent, ['local']); assert.strictEqual(s.thumb.sprite.x, left + 400); fail = new Error('no');
-            for (let i = 0; i < 20; i++) { s.touch.drag(-20); s.tick(16); } s.touch.drop(); return later(); }).then(() => { run(s, 3000);
-            assert.deepStrictEqual(sent, ['local', '5x1']); assert.ok(/still using Local/.test(said.pop())); assert.strictEqual(s.thumb.sprite.x, left + 400, 'snaps back'); });
-    }).then(() => { API.mode = { mode: '5x1', installed: false, running: false, outage: null }; return start(); }).then(s => {
-        const left = s.thumb.sprite.x; for (let i = 0; i < 40; i++) { s.touch.drag(20); s.tick(16); } assert.ok(s.thumb.sprite.x < left + 100, 'holds back'); s.touch.drop(); s.touch.tap(700); run(s, 3000);
-        assert.strictEqual(sent.length, 2); assert.ok(/files aren/.test(said.pop())); assert.strictEqual(s.thumb.sprite.x, left);
-        API.mode = { mode: '5x1', installed: true, running: true, outage: 'servers' }; return check('mode');
-    }).then(() => { API.mode = { mode: 'local', installed: true, running: false, outage: null }; return check('mode'); });
+    // The 5x1 / Local card: going to Local asks first, going back doesn't.
+    const sent = [], asked = [], was = { api: app.api, go: app.go, save: app.save };
+    app.api = (method, name, body) => { sent.push(body.mode); return Promise.resolve({ mode: body.mode, installed: true, running: true, outage: null }); };
+    app.go = (name, o) => asked.push(o); app.save = work => work();
+    const card = () => check('home').then(s => s.nodes.filter(n => n.x === 20 && n.y === 484)[0]);
+    app.state.home.mode = { local: false, outage: null };
+    return card().then(n => { n.tap(); assert.deepStrictEqual(sent, []); assert.strictEqual(asked[0].title, 'Switch to Local?'); return asked[0].run(); })
+        .then(() => { assert.deepStrictEqual(sent, ['local']); return card(); }).then(n => { n.tap(); assert.deepStrictEqual([sent, asked.length], [['local', '5x1'], 1]); Object.assign(app, was); });
 }).then(() => {
     Object.keys(screens).forEach(n => assert.ok(seen.indexOf(n) >= 0, n + ' is not tested'));
     // The matrix was checked against real decoders; this keeps it from changing by accident.

@@ -5,7 +5,6 @@ const password = require('../../../beacon/lib/password');
 const art = require('../../main-menu/menu-art');
 const ui = require('./ui');
 const p = require('./parts');
-const modeScreen = require('./mode');
 
 const TOPICS = { general: 'Top Stories', world: 'World', nation: 'U.S.', business: 'Business', technology: 'Technology', entertainment: 'Entertainment', science: 'Science', sports: 'Sports', health: 'Health' };
 const MODES = [['driving', 'Car', 'directions-car'], ['bicycling', 'Bike', 'directions-bike'], ['walking', 'Walk', 'directions-walk']];
@@ -128,9 +127,15 @@ module.exports = app => {
             const know = app.state.home || (app.state.home = {}), at = app.token, asked = app.asked === at; let changed = false;
             if (!asked) {
                 const learn = (key, work) => work.then(d => { changed = changed || JSON.stringify(know[key]) !== JSON.stringify(d); know[key] = d; }, () => {}), show = () => { if (changed && app.token === at && !app.closed && !app.ui.press) { changed = false; app.asked = at + 1; app.refresh(); } };
-                Promise.all([learn('skills', app.get('skills/custom').then(d => ({ count: d.skills.length, last: d.skills.slice(-2).map(x => ({ id: x.id, colors: colorsOf(x.manifest) })) }))), learn('wake', app.get('wake-time')), learn('mode', app.get('mode').then(d => d.mode)), learn('plex', app.get('plex')), learn('ai', app.get('agent/settings'))]).then(show);
+                Promise.all([learn('skills', app.get('skills/custom').then(d => ({ count: d.skills.length, last: d.skills.slice(-2).map(x => ({ id: x.id, colors: colorsOf(x.manifest) })) }))), learn('wake', app.get('wake-time')), learn('mode', app.get('mode').then(d => ({ local: d.mode === 'local', outage: d.outage }))), learn('plex', app.get('plex')), learn('ai', app.get('agent/settings'))]).then(show);
                 learn('people', app.people().then(d => others(d).map(nameOf))).then(show);
             }
+            const local = !!know.mode && know.mode.local, use = mode => app.api('POST', 'mode', { mode: mode }).then(d => { know.mode = { local: d.mode === 'local', outage: d.outage }; });
+            const switchMode = () => {
+                if (!know.mode) { return; }
+                if (local) { app.save(() => use('5x1')); return; }
+                app.go('confirm', { section: 'jibo', side: { icon: 'home' }, title: 'Switch to Local?', text: 'Local can do much less than 5x1 and is less accurate. Bug fixes also arrive a lot later than on 5x1.', yes: 'Use Local', no: 'Stay on 5x1', run: () => use('local') });
+            };
             return Promise.resolve([know.skills, know.wake, know.plex, know.ai]).then(r => {
                 const skills = r[0], people = know.people;
                 const icons = skills ? skills.last.map(s => ({ url: '/api/skills/asset?id=' + s.id + '&name=icon.png', colors: s.colors })) : [];
@@ -145,8 +150,8 @@ module.exports = app => {
                     tile(2, 0, 1, 1, 'people', 'People', people ? people.length > 2 ? plural(people.length, 'person', 'people') : people.join(' and ') : '', 'group', go('people')),
                     tile(3, 0, 1, 1, 'jibo', 'Jibo', r[1] ? 'Up at ' + clock(r[1].time).slice(0, -3) : '', 'jibo', go('jibo')), tile(4, 0, 1, 1, 'reports', 'Reports', 'Weather, news', 'article', go('reports')),
                     tile(2, 1, 1, 1, 'music', 'Music', !r[2] ? '' : r[2].linked || r[2].server ? 'Plex' : 'Not set up', 'music-note', go('music')), tile(3, 1, 1, 1, 'chat', 'Chat', !r[3] ? '' : r[3].ready ? AIS[r[3].provider] : 'Not set up', 'chat-bubble', go('chat')),
-                    tile(4, 1, 1, 1, 'connect', 'Connect', 'Other devices', 'hub', go('connect')), tile(0, 2, 2, 1, know.mode === 'local' ? 'local' : 'cloud', '5x1 or Local', !know.mode ? '' : know.mode === 'local' ? 'Using Local' : 'Using 5x1', know.mode === 'local' ? 'home' : 'cloud', go('mode'), { extra: ctx => { // a small switch, set the way it is
-                        if (!know.mode) { return; } ctx.fillStyle = 'rgba(0,0,0,0.3)'; art.rounded(ctx, 336, 34, 118, 62, 31); ctx.fill(); ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(know.mode === 'local' ? 423 : 367, 65, 23, 0, 7); ctx.fill(); } }),
+                    tile(4, 1, 1, 1, 'connect', 'Connect', 'Other devices', 'hub', go('connect')), tile(0, 2, 2, 1, local ? 'local' : 'cloud', '5x1 or Local', !know.mode ? '' : local ? 'Using Local' : know.mode.outage ? '5x1 is out, using Local' : 'Using 5x1', local ? 'home' : 'cloud', switchMode, { extra: ctx => { // a small switch, set the way it is
+                        if (!know.mode) { return; } ctx.fillStyle = 'rgba(0,0,0,0.3)'; art.rounded(ctx, 336, 34, 118, 62, 31); ctx.fill(); ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(local ? 423 : 367, 65, 23, 0, 7); ctx.fill(); } }),
                     tile(2, 2, 1, 1, 'privacy', 'Privacy', password.enabled() ? (password.isPin() ? 'PIN is on' : 'Password on') : 'No PIN', 'lock', go('privacy')),
                     tile(3, 2, 1, 1, 'privacy', 'Phone', 'Photos, screen', 'smartphone', go('phone')), tile(4, 2, 1, 1, 'privacy', 'Close', '', 'close', () => app.leave())] };
             });
@@ -395,7 +400,6 @@ module.exports = app => {
         }),
 
         // ---- 5x1 or Local ----
-        mode: () => app.get('mode').then(d => modeScreen(app, d, back)),
 
         // ---- Privacy ----
         privacy: () => app.get('advanced-security').then(d => {

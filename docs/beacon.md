@@ -69,7 +69,7 @@ Settings › More Settings opens BEacon on Jibo himself, in big cards (`skills/s
 Jibo's other screens keep their original design.
 
 - `index.js`: opens it, goes between screens, and reads and saves everything through this same HTTP API on 127.0.0.1.
-- `screens.js`: one function per screen. `parts.js`: cards, split screens, number pad, wheels. `mode.js`: the 5x1 / Local switch. `ui.js`: drawing and touches.
+- `screens.js`: one function per screen. `parts.js`: cards, split screens, number pad, wheels. `ui.js`: drawing and touches.
 - `qr.js`: the QR codes. They link straight to a page at Jibo's own address: `#store`, `#people`, `#reports/<person id>`,
   `#group-chat` (any section of More). Long links, keys, photos and files are finished on a phone this way.
 - A person's photo can be taken with Jibo's camera, picked on a phone, or cleared after a question.
@@ -233,7 +233,7 @@ The speech engine's word times decide when each caption shows, and sentences and
 
 ## 5x1 or Local
 
-The big switch at the top of More (and **5x1 or Local** on Jibo's own BEacon screen) chooses what understands Jibo. It
+The switch at the top of More (and the **5x1 or Local** card on Jibo's own BEacon screen) chooses what understands Jibo. It
 replaces Settings › Speech and Settings › Airplane mode.
 
 - **5x1** (default): the 5x1 servers. If they or the internet can't be reached, Jibo uses local mode until they answer again,
@@ -241,8 +241,7 @@ replaces Settings › Speech and Settings › Airplane mode.
 - **Local**: Jibo understands a set of commands and questions himself and nothing said goes to 5x1. Things like weather and
   news are still looked up on the web. Without the recognizer's files on the robot, Local can't be chosen.
 
-Switching to Local asks first, since it does less and gets fixes later. It slides, drags, and takes a tap or the arrow keys. A choice that doesn't save slides back with a message. With reduced motion
-on, it changes at once. Web: `public/mode-switch.js` and the `.mode-*` rules in `app.css`; Jibo: `skills/settings/beacon/mode.js`.
+Switching to Local asks first, since it does less and gets fixes later.
 
 `GET /api/mode` returns `{mode: '5x1'|'local', installed, running, outage: null|'internet'|'servers'}`; `POST /api/mode` with
 `{ "mode": "local" }` returns the same, or 409 when the files are missing. Both call `@be/be/offline-mode`, which runs in the

@@ -169,7 +169,6 @@
         });
     }
 
-    var modeSwitch = window.BEaconMode.create(api);
 
     /* ---------------------------------------------------------------- photos */
 
@@ -307,7 +306,7 @@
     }
 
     function loadEtc () {
-        return Promise.all([modeSwitch.load(), loadCameraStreamSetting(), loadAutoUpdate(), loadJiboSync(), loadLanguage(), loadWakeTime(), loadFavorite(), loadCaptions(), loadSkillOffers(), loadAdvancedSecurity(), loadTailscale(), loadBeaconPassword(), loadBluetoothChime(), loadPlex(), window.BEaconAgent ? window.BEaconAgent.load() : Promise.resolve()]);
+        return Promise.all([loadMode(), loadCameraStreamSetting(), loadAutoUpdate(), loadJiboSync(), loadLanguage(), loadWakeTime(), loadFavorite(), loadCaptions(), loadSkillOffers(), loadAdvancedSecurity(), loadTailscale(), loadBeaconPassword(), loadBluetoothChime(), loadPlex(), window.BEaconAgent ? window.BEaconAgent.load() : Promise.resolve()]);
     }
 
     // Jibo's speech language: saved as soon as it is chosen; on failure the switch goes back.
@@ -337,6 +336,22 @@
     };
 
     // Captions: saved as soon as it is chosen.
+    // What understands Jibo: the 5x1 servers, or Jibo himself. Going to Local asks first.
+    var modeSaved = '5x1';
+    function renderMode (data) {
+        modeSaved = data.mode; modeSwitch.set(modeSaved);
+        $('#mode-status').textContent = !data.installed ? 'Local isn’t available because its files aren’t installed on this Jibo.' :
+            data.mode === 'local' ? (data.running ? '' : 'Jibo is getting ready. This can take a minute.') :
+            data.outage ? (data.outage === 'internet' ? 'Jibo isn’t connected to the internet' : 'Jibo can’t reach 5x1') + ', so he’s using Local for now. He goes back to 5x1 by himself.' : '';
+    }
+    var modeSwitch = window.BEaconAppearance.createSwitch($('#mode-choices'), function (value) {
+        if (value === modeSaved) { return; }
+        (value === '5x1' ? Promise.resolve(true) : window.BEaconDialog.ask({ title: 'Switch to Local?', text: 'Local can do much less than 5x1 and is less accurate. Bug fixes also arrive a lot later than on 5x1.', ok: 'Use Local', cancel: 'Stay on 5x1' })).then(function (yes) {
+            if (!yes) { modeSwitch.set(modeSaved); return; }
+            return api('POST', '/api/mode', { mode: value }).then(function (data) { renderMode(data); toast('Jibo is using ' + (value === 'local' ? 'Local.' : '5x1.'), 'ok'); });
+        }).catch(function (err) { modeSwitch.set(modeSaved); reportError(err); });
+    });
+    function loadMode () { return api('GET', '/api/mode').then(renderMode); }
     var captionsSwitch = window.BEaconAppearance.createSwitch($('#captions-choices'), function (value) {
         api('POST', '/api/captions', { enabled: value === 'on' }).then(function (data) { captionsSwitch.set(data.enabled ? 'on' : 'off'); toast('Captions ' + (data.enabled ? 'on.' : 'off.'), 'ok'); })
             .catch(function (err) { loadCaptions(); reportError(err); });
@@ -1790,7 +1805,7 @@
             setLive(true);
             var skill = $('#status-skill .value'); if (skill) { skill.textContent = data.skill || 'Unknown'; }   // keep the running skill current
         }).catch(function () { setLive(false); });
-        if (state.panel === 'etc') { modeSwitch.load().catch(function () {}); }   // an outage can start or end
+        if (state.panel === 'etc') { loadMode().catch(function () {}); }   // an outage can start or end
     }, 15000);
 
     bindScreenInput();
