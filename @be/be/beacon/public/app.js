@@ -306,7 +306,7 @@
     }
 
     function loadEtc () {
-        return Promise.all([loadMode(), loadCameraStreamSetting(), loadAutoUpdate(), loadJiboSync(), loadLanguage(), loadWakeTime(), loadFavorite(), loadCaptions(), loadSkillOffers(), loadAdvancedSecurity(), loadTailscale(), loadBeaconPassword(), loadBluetoothChime(), loadPlex(), window.BEaconAgent ? window.BEaconAgent.load() : Promise.resolve()]);
+        return Promise.all([loadMode(), loadCameraStreamSetting(), loadAutoUpdate(), loadBetaUpdates(), loadJiboSync(), loadLanguage(), loadWakeTime(), loadFavorite(), loadCaptions(), loadSkillOffers(), loadAdvancedSecurity(), loadTailscale(), loadBeaconPassword(), loadBluetoothChime(), loadPlex(), window.BEaconAgent ? window.BEaconAgent.load() : Promise.resolve()]);
     }
 
     // Jibo's speech language: saved as soon as it is chosen; on failure the switch goes back.
@@ -591,6 +591,32 @@
             $('#auto-update-status').textContent = error.message;
             reportError(error);
         }).then(function () { input.disabled = false; });
+    });
+
+    function showBetaUpdates (data) {
+        var input = $('#beta-updates-enabled'), version = data.version || 'an unknown version';
+        $('#beta-updates').hidden = !data.available;
+        input.checked = data.enabled === true;
+        input.disabled = false;
+        $('#beta-updates-status').textContent = data.beta
+            ? (data.enabled ? 'Jibo is on beta ' + version + '.' : 'Jibo is still on beta ' + version + '. He keeps it until a newer normal update comes out.')
+            : 'Jibo is on ' + version + ', a normal version.' + (data.enabled ? ' He installs the next beta like any other update.' : '');
+    }
+    function loadBetaUpdates () { return api('GET', '/api/beta-updates').then(showBetaUpdates); }
+
+    $('#beta-updates-enabled').addEventListener('change', function () {
+        var input = this, enabled = input.checked;
+        input.checked = !enabled;   // until it is saved
+        (enabled ? ask({ title: 'Turn on beta updates?', cancel: 'Not now', ok: 'Turn on',
+            text: 'Jibo gets new features before everyone else. They aren’t finished, so some things may not work. Make a backup first. ' +
+                'You can turn this off at any time, but he can’t go straight back: he keeps the beta until the next normal update comes out.' }) : Promise.resolve(true)).then(function (yes) {
+            if (!yes) { return; }
+            input.disabled = true;
+            return api('POST', '/api/beta-updates', { enabled: enabled }).then(showBetaUpdates).catch(function (error) {
+                input.disabled = false;
+                reportError(error);
+            });
+        });
     });
 
     function showBeaconPassword (enabled) {

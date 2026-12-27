@@ -179,6 +179,10 @@ const routes = {
     'POST /api/auto-update': guard((req, res) => {
         return u.readJson(req, 4096).then(body => u.sendJson(res, 200, { enabled: require('./lib/auto-update').set(body && body.enabled) }));
     }),
+    'GET /api/beta-updates': guard((req, res) => { u.sendJson(res, 200, require('./lib/beta-updates').status()); }),
+    'POST /api/beta-updates': guard((req, res) => {
+        return u.readJson(req, 4096).then(body => require('./lib/beta-updates').set(body && body.enabled)).then(data => u.sendJson(res, 200, data));
+    }),
     'GET /api/battery': guard(battery.status),
     'POST /api/phone-battery': guard((req, res) => u.readJson(req).then(body => {
         const reading = phoneBattery.save(body);

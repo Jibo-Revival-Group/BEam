@@ -1,6 +1,6 @@
 'use strict';
 // BEefy sends changes that need beta robot code (until the next OTA) only when the robot's CONTEXT has runtime.beta;
-// the face's context provider adds it only on the robot at exactly 192.168.7.163. Every robot is local-first once
+// the face's context provider adds it only on a robot running a beta and on the one at exactly 192.168.7.163. Every robot is local-first once
 // BEacon has imported the cloud's settings: runtime.localFirst carries report-settings.json (none before the import).
 const assert = require('assert');
 const fs = require('fs');
@@ -16,7 +16,7 @@ const __awaiter = (self, _a, _p, generator) => new Promise((resolve, reject) => 
     const step = (next) => { try { const r = next(); r.done ? resolve(r.value) : Promise.resolve(r.value).then((v) => step(() => it.next(v)), (e) => step(() => it.throw(e))); } catch (e) { reject(e); } };
     step(() => it.next());
 });
-const ContextProvider = new Function('require', '__awaiter', 'log', 'return class ContextProvider {\n' + src.slice(start, end) + '\n};')(require, __awaiter, console);
+const ContextProvider = new Function('require', '__awaiter', 'log', 'Runtime_1', 'return class ContextProvider {\n' + src.slice(start, end) + '\n};')(require, __awaiter, console, { default: { instance: { versions: { release: '3.3.0' } } } });
 
 const at = (...addresses) => ({ lo: [{ family: 'IPv4', address: '127.0.0.1' }],
     wlan0: addresses.map((address) => ({ family: address.indexOf(':') >= 0 ? 'IPv6' : 'IPv4', address: address })) });
@@ -25,6 +25,9 @@ assert.strictEqual(ContextProvider.isBetaTester(at('fe80::1', '192.168.7.163')),
 ['192.168.7.165', '192.168.7.16', '192.168.7.1630', '192.168.7.113', '10.0.0.163', '192.168.17.163'].forEach((address) => {
     assert.strictEqual(ContextProvider.isBetaTester(at(address)), false, address);
 });
+assert.strictEqual(ContextProvider.isBetaTester(at('10.0.0.5'), { release: '3.3.0-beta.1' }), true, 'runs a beta');
+assert.strictEqual(ContextProvider.isBetaTester(at('10.0.0.5'), { release: '3.3.0' }), false);
+assert.strictEqual(ContextProvider.isBetaTester(at('10.0.0.5'), null), false, 'versions not loaded');
 assert.strictEqual(typeof ContextProvider.isBetaTester(), 'boolean', 'reads this machine\'s interfaces by default');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'local-first-'));
@@ -51,5 +54,5 @@ fs.unlinkSync(file); fs.rmdirSync(dir);
     assert.deepStrictEqual((await provider.getContext([])).runtime, { loop: { users: [] }, localFirst: saved }, 'any robot after the import');
     ContextProvider.isBetaTester = () => true;
     assert.deepStrictEqual((await provider.getContext([])).runtime, { loop: { users: [] }, beta: true, localFirst: saved });
-    console.log('PASS only 192.168.7.163 is tagged beta; every robot sends its local-first report settings once imported');
+    console.log('PASS only a robot on a beta and 192.168.7.163 are tagged beta; every robot sends its local-first report settings once imported');
 })().catch((err) => { console.error(err); process.exitCode = 1; });
