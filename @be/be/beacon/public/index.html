@@ -261,10 +261,27 @@
     <h2 class="settings-group" id="group-connections">Connections</h2>
     <p class="section-header" id="jibosync-header">JiboSync</p>
     <div class="setting-block" id="jibosync">
-        <p class="hint">Group this Jibo with your other 5x1 robots on the same Wi-Fi so they all know the same people (names, photos, faces and voices) and each person's report settings: calendar, home and work or school address, and news topics. All robots need the same 5x1 version. They catch up every 4 hours and whenever something changes. Removing everyone from one robot never empties the others.</p>
-        <ul class="jibosync-robots" id="jibosync-robots"></ul>
-        <div class="form-row"><button class="btn btn-primary" type="button" id="jibosync-now">Find robots</button> <button class="btn" type="button" id="jibosync-leave" hidden>Leave group</button></div>
-        <p class="hint" id="jibosync-status" role="status" aria-live="polite"></p>
+        <p class="hint">Put your Jibos in a group so they all know the same people and report settings.</p>
+        <div class="jibosync-state" id="jibosync-state">
+            <span class="icon icon-sm" id="jibosync-icon" aria-hidden="true"></span>
+            <div class="jibosync-main">
+                <div id="jibosync-status" role="status"><p class="jibosync-title" id="jibosync-title"></p><p id="jibosync-text"></p></div>
+                <p id="jibosync-when"></p>
+            </div>
+        </div>
+        <div class="form-row"><button class="btn btn-primary" type="button" id="jibosync-now">Find Jibos</button> <button class="btn" type="button" id="jibosync-leave" hidden>Leave group</button></div>
+        <div id="jibosync-group" hidden><h3>In this group</h3><ul class="jibosync-robots" id="jibosync-robots"></ul></div>
+        <div id="jibosync-nearby" hidden><h3>Nearby Jibos</h3><ul class="jibosync-robots" id="jibosync-found"></ul></div>
+        <details>
+            <summary>What’s shared</summary>
+            <ul>
+                <li>People: names, photos, faces and voices.</li>
+                <li>Each person’s report settings: calendar, home and work or school address, and news topics.</li>
+            </ul>
+            <p>All Jibos need to be on the same Wi-Fi and the same 5x1 version. They catch up whenever something changes, and every 4 hours. One that’s switched off isn’t listed until he’s back.</p>
+            <p>Removing a person from one Jibo removes them from the whole group, but removing everyone from one never empties the others.</p>
+        </details>
+        <details id="jibosync-details" hidden><summary>Details</summary><ul id="jibosync-facts"></ul></details>
     </div>
     <p class="section-header">Remote access</p>
     <div class="setting-block">

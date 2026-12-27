@@ -413,64 +413,161 @@
         }).catch(reportError);
     }
 
-    var jiboSyncTimer = null;
-    function jiboSyncAction (path, robotId) {
-        return api('POST', path, robotId ? { robotId: robotId } : {}).then(renderJiboSync).catch(reportError);
+    var jiboSyncTimer = null, jiboSyncShown = '', jiboSyncBusy = false;
+
+    // What /api/jibosync/status means in words. Pure: tests/jibosync-ui.test.js runs it without a page.
+    function jiboSyncView (data) {
+        var last = data.last, found = (last && last.robots) || [], errors = (last && last.errors) || [], mine = data.versions || {};
+        var update = 'On his screen, open Settings, then Updates.';
+        function name (id) { return String(id || 'Jibo').replace(/-+/g, ' ').trim(); }
+        function numbers (version) { return (String(version || '').match(/\d+(\.\d+)*/) || [''])[0].split('.').map(Number); }
+        // Who has the older 5x1: 'him', 'this' Jibo, or 'both' when it can't be told.
+        function older (theirs) {
+            var him = false, me = false;
+            ['os', 'services', 'beam'].forEach(function (part) {
+                if (!theirs || !theirs[part] || !mine[part]) { return; }
+                var a = numbers(theirs[part]), b = numbers(mine[part]), i = 0;
+                while (i < Math.max(a.length, b.length) && (a[i] || 0) === (b[i] || 0)) { i++; }
+                if ((a[i] || 0) < (b[i] || 0)) { him = true; } else if ((a[i] || 0) > (b[i] || 0)) { me = true; }
+            });
+            return him === me ? 'both' : him ? 'him' : 'this';
+        }
+        function versions (v) { return 'system ' + (v.os || 'unknown') + ', services ' + (v.services || 'unknown') + ', BEam ' + (v.beam || 'unknown'); }
+
+        var self = { id: data.robotId, name: name(data.robotId), self: true }, group = [], nearby = [], facts = [];
+        var synced = 0, away = 0, behind = 0, unsure = false;
+        found.forEach(function (robot) {
+            var row = { id: robot.robotId, name: name(robot.robotId) };
+            facts.push(row.name + ': ' + robot.address + (robot.versions ? ', ' + versions(robot.versions) : '') + (robot.status === 'unreachable' && robot.detail ? ', ' + robot.detail : ''));
+            // After Leave the last look still lists the old group, so only this Jibo's own state decides.
+            if (!data.inCluster || robot.status === 'not in cluster') { nearby.push(row); return; }
+            group.push(row);
+            if (robot.status === 'synced') { synced++; row.pill = errors.length ? 'Connected' : 'Up to date'; row.tone = 'ok'; return; }
+            row.tone = 'warn';
+            if (robot.status !== 'different version') { away++; row.pill = 'Can’t be reached'; row.tip = 'Check that he’s on and on the same Wi-Fi.'; return; }
+            var who = older(robot.versions);
+            if (who === 'him') { behind++; row.pill = 'Needs an update'; row.tip = 'His 5x1 version is older, so he can’t share yet. ' + update; }
+            else if (who === 'this') { self.behind = true; row.pill = 'Newer version'; row.tip = 'He can share again once this Jibo is updated.'; }
+            else { unsure = true; row.pill = 'Different version'; row.tip = 'He and this Jibo need the same 5x1 version. Update both: on each screen, open Settings, then Updates.'; }
+        });
+        if (self.behind) { self.pill = 'Needs an update'; self.tone = 'warn'; self.tip = 'His 5x1 version is older than another Jibo’s. ' + update; }
+        else if (synced && !errors.length) { self.pill = 'Up to date'; self.tone = 'ok'; }
+
+        var view = { tone: 'idle', title: '', text: '', group: data.inCluster ? [self].concat(group) : [], nearby: nearby, facts: facts };
+        function say (tone, title, text) { view.tone = tone; view.title = title; view.text = text || ''; }
+        var updates = behind + (self.behind ? 1 : 0), again = ' If it keeps happening, open Details to see what went wrong.';
+        if (data.syncing) { if (data.inCluster) { say('idle', 'Syncing…', 'You can close this page.'); } else { say('idle', 'Looking for Jibos…', 'This takes a few seconds.'); } }
+        else if (!data.inCluster) {
+            if (!last) { say('idle', 'Not in a group', 'Look for your other Jibos to start one.'); }
+            else if (nearby.length) { say('idle', nearby.length === 1 ? 'Found 1 Jibo' : 'Found ' + nearby.length + ' Jibos', 'Press Add to start a group.'); }
+            else if (errors.length) { say('warn', 'Couldn’t look for Jibos', 'Press Find Jibos to try again.' + again); }
+            else { say('idle', 'No other Jibos found', 'Check that your other Jibo is on, on the same Wi-Fi and running 5x1. Then press Find Jibos.'); }
+        }
+        else if (!last) { say('idle', 'Ready to sync', 'Press Sync now to share for the first time.'); }
+        else if (errors.length) { say('warn', found.length ? 'Some things weren’t shared' : 'The last sync didn’t finish', 'Press Sync now to try again.' + again); }
+        else if (updates || unsure || away) {
+            say('warn', unsure || (updates && away) ? 'Your group needs attention' : updates ? (updates > 1 ? updates + ' Jibos need an update' : self.behind ? 'This Jibo needs an update' : 'One Jibo needs an update')
+                : away > 1 ? away + ' Jibos can’t be reached' : 'One Jibo can’t be reached', 'See what to do below, then press Sync now.');
+        }
+        else if (!group.length) { say('idle', 'No other Jibo answered', 'Check that your other Jibos are on and on the same Wi-Fi, then press Sync now.' + (nearby.length ? ' Or add one below.' : '')); }
+        else { say('ok', 'All up to date'); }
+
+        if (last) {
+            facts.unshift('This Jibo: ' + versions(mine));
+            var changes = [[last.imported, 'updated'], [last.removed, 'removed']].filter(function (c) { return c[0]; }).map(function (c) { return c[0] + (c[0] === 1 ? ' person ' : ' people ') + c[1]; });
+            if (last.settings) { changes.push(last.settings + (last.settings === 1 ? ' report setting updated' : ' report settings updated')); }
+            if (changes.length) { facts.push('Last sync: ' + changes.join(', ')); }
+            errors.forEach(function (error) { facts.push('Problem: ' + error); });
+        }
+        return view;
+    }
+    function jiboSyncAgo (then, now) {
+        var minutes = Math.floor((now - then) / 60000), hours = Math.floor(minutes / 60), days = Math.floor(hours / 24);
+        function count (n, unit) { return n + ' ' + unit + (n === 1 ? '' : 's') + ' ago'; }
+        return minutes < 1 ? 'just now' : hours < 1 ? count(minutes, 'minute') : days < 1 ? count(hours, 'hour') : count(days, 'day');
+    }
+
+    function jiboSyncRow (robot, action) {
+        var row = el('li'), main = el('div', 'jibosync-main'), icon = el('img');
+        icon.src = 'jibo-app-icon.png'; icon.alt = '';
+        main.appendChild(el('strong', null, robot.name));
+        if (robot.self) { main.appendChild(el('span', 'jibosync-self', 'This Jibo')); }
+        if (robot.pill) { main.appendChild(el('span', 'jibosync-pill is-' + robot.tone, robot.pill)); }
+        row.appendChild(icon); row.appendChild(main);
+        if (action) {
+            var button = el('button', 'btn', action);
+            button.type = 'button'; button.setAttribute('aria-label', action + ' ' + robot.name);
+            button.addEventListener('click', function () { if (!jiboSyncBusy) { (action === 'Add' ? jiboSyncAdd : jiboSyncRemove)(robot); } });
+            row.appendChild(button);
+        }
+        if (robot.tip) { row.appendChild(el('p', 'jibosync-tip', robot.tip)); }
+        return row;
+    }
+    function jiboSyncAdd (robot) { jiboSyncAction('add', robot, 'Couldn’t add '); }
+    function jiboSyncRemove (robot) {
+        ask({ title: 'Remove ' + robot.name + '?', text: 'He keeps the people he knows but stops sharing with this group.', cancel: 'Keep', ok: 'Remove', danger: true }).then(function (ok) {
+            if (ok) { jiboSyncAction('remove', robot, 'Couldn’t remove '); }
+        });
+    }
+    // Greyed out with aria-disabled, not disabled: a disabled button loses the keyboard focus.
+    function setJiboSyncBusy (busy) {
+        jiboSyncBusy = busy;
+        Array.prototype.forEach.call(document.querySelectorAll('#jibosync .btn'), function (button) { button.setAttribute('aria-disabled', String(busy)); });
+    }
+    function jiboSyncAction (path, robot, failed) {
+        clearTimeout(jiboSyncTimer);
+        setJiboSyncBusy(true);
+        return api('POST', '/api/jibosync/' + path, robot ? { robotId: robot.id } : {}).then(renderJiboSync).catch(function (error) {
+            setJiboSyncBusy(false);
+            jiboSyncTimer = setTimeout(pollJiboSync, 5000);
+            if (!robot) { return reportError(error); }
+            toast(failed + robot.name + '. Check that he’s on and on the same Wi-Fi, then try again.', 'error');
+            $('#jibosync-details').hidden = false;
+            $('#jibosync-facts').appendChild(el('li', null, 'Problem: ' + error.message));
+        });
     }
     function renderJiboSync (data) {
-        var list = $('#jibosync-robots');
-        var last = data.last;
-        var robots = (last && last.robots) || [];
-        list.innerHTML = '';
-        robots.forEach(function (robot) {
-            var li = document.createElement('li');
-            var text = robot.robotId + ' (' + robot.address + '): ';
-            var button = null;
-            if (robot.status === 'not in cluster') { text += 'not in this group'; button = ['Add', '/api/jibosync/add']; }
-            else {
-                if (robot.status === 'synced') { text += 'synced'; }
-                else if (robot.status === 'different version') { text += 'in this group, not synced: different 5x1 version (' + [robot.versions.os, robot.versions.services, robot.versions.beam].join(', ') + ')'; }
-                else { text += 'in this group, can’t be reached'; }
-                button = ['Remove', '/api/jibosync/remove'];
+        var view = jiboSyncView(data), last = data.last, shown = JSON.stringify(view);
+        // Checked every 2 seconds while syncing: touch only what changed, so focus stays and screen readers aren't repeated to.
+        if (shown !== jiboSyncShown) {
+            jiboSyncShown = shown;
+            var focused = document.activeElement, label = focused && focused.getAttribute('aria-label'), inList = $('#jibosync').contains(focused) && focused.parentNode.tagName === 'LI';
+            $('#jibosync-state').className = 'jibosync-state is-' + view.tone;
+            $('#jibosync-icon').className = 'icon icon-sm icon-' + (view.tone === 'ok' ? 'check' : view.tone === 'warn' ? 'about' : 'people');
+            [['title', view.title], ['text', view.text]].forEach(function (part) { var node = $('#jibosync-' + part[0]); if (node.textContent !== part[1]) { node.textContent = part[1]; } });
+            [['#jibosync-robots', view.group, 'Remove'], ['#jibosync-found', view.nearby, 'Add']].forEach(function (part) {
+                var list = $(part[0]);
+                list.innerHTML = '';
+                part[1].forEach(function (robot) { list.appendChild(jiboSyncRow(robot, robot.self ? null : part[2])); });
+                list.parentNode.hidden = !part[1].length;
+            });
+            $('#jibosync-facts').innerHTML = '';
+            view.facts.forEach(function (fact) { $('#jibosync-facts').appendChild(el('li', null, fact)); });
+            $('#jibosync-details').hidden = !view.facts.length;
+            if (inList) {
+                (Array.prototype.filter.call(document.querySelectorAll('.jibosync-robots .btn'), function (button) { return button.getAttribute('aria-label') === label; })[0] || $('#jibosync-now')).focus();
             }
-            li.appendChild(document.createTextNode(text + ' '));
-            var btn = document.createElement('button');
-            btn.type = 'button'; btn.className = 'btn'; btn.textContent = button[0];
-            btn.addEventListener('click', function () { btn.disabled = true; jiboSyncAction(button[1], robot.robotId); });
-            li.appendChild(btn);
-            list.appendChild(li);
-        });
-        var status = $('#jibosync-status');
-        if (data.syncing) { status.textContent = data.inCluster ? 'Syncing…' : 'Looking for robots…'; }
-        else if (!last) { status.textContent = data.inCluster ? 'Not synced yet.' : 'This robot isn’t in a group. Find robots, then add one to start a group.'; }
-        else {
-            var when = new Date(last.finished || last.at).toLocaleString();
-            var parts = [(data.inCluster ? 'Last sync ' : 'Last looked ') + when + '.'];
-            if (!robots.length) { parts.push('No other 5x1 robots found on this Wi-Fi.'); }
-            if (!data.inCluster && robots.length) { parts.push('Add a robot to start a group.'); }
-            if (last.imported || last.removed || last.settings) { parts.push(last.imported + ' people updated, ' + last.removed + ' removed, ' + (last.settings || 0) + ' report settings updated.'); }
-            if (last.errors && last.errors.length) { parts.push('Problems: ' + last.errors.join('; ')); }
-            status.textContent = parts.join(' ');
         }
-        $('#jibosync-now').textContent = data.inCluster ? 'Sync now' : 'Find robots';
-        $('#jibosync-now').disabled = !!data.syncing;
+        $('#jibosync-when').textContent = last && !data.syncing ? (data.inCluster ? 'Last sync ' : 'Last looked ') + jiboSyncAgo(last.finished || last.at, Date.now()) : '';
+        $('#jibosync-now').textContent = data.inCluster ? 'Sync now' : 'Find Jibos';
         $('#jibosync-leave').hidden = !data.inCluster;
+        setJiboSyncBusy(!!data.syncing);
         clearTimeout(jiboSyncTimer);
-        if (data.syncing && state.panel === 'etc') { jiboSyncTimer = setTimeout(function () { loadJiboSync().catch(function () {}); }, 2000); }
+        // Every 30 seconds otherwise, so "2 minutes ago" stays true.
+        jiboSyncTimer = setTimeout(pollJiboSync, data.syncing ? 2000 : 30000);
+    }
+    function pollJiboSync () {
+        if (state.panel !== 'etc') { return; }   // opening More loads it again
+        loadJiboSync().catch(function () { jiboSyncTimer = setTimeout(pollJiboSync, 5000); });
     }
     function loadJiboSync () {
         return api('GET', '/api/jibosync/status').then(renderJiboSync);
     }
-    $('#jibosync-now').addEventListener('click', function () {
-        this.disabled = true;
-        api('POST', '/api/jibosync/sync').then(renderJiboSync).catch(function (error) {
-            $('#jibosync-now').disabled = false;
-            reportError(error);
-        });
-    });
+    $('#jibosync-now').addEventListener('click', function () { if (!jiboSyncBusy) { jiboSyncAction('sync'); } });
     $('#jibosync-leave').addEventListener('click', function () {
-        ask({ title: 'Leave this group?', text: 'This robot keeps its people but stops sharing them.', cancel: 'Stay', ok: 'Leave', danger: true }).then(function (ok) {
-            if (ok) { jiboSyncAction('/api/jibosync/leave'); }
+        if (jiboSyncBusy) { return; }
+        ask({ title: 'Leave this group?', text: 'This Jibo keeps the people he knows but stops sharing them.', cancel: 'Stay', ok: 'Leave', danger: true }).then(function (ok) {
+            if (ok) { jiboSyncAction('leave').then(function () { $('#jibosync-now').focus(); }); }
         });
     });
 

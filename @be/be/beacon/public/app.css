@@ -1212,8 +1212,34 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .store-sort select { width: auto; }
 
 /* JiboSync robots (Etc) */
-.jibosync-robots { list-style: none; margin: 8px 0 12px; padding: 0; }
-.jibosync-robots li { padding: 4px 0; }
+.jibosync-main { flex: 1; min-width: 0; overflow-wrap: break-word; }
+.jibosync-state { display: flex; align-items: flex-start; padding: 14px 16px; border-radius: 14px; background: var(--hover); line-height: 1.45; }
+.jibosync-state .icon { margin-right: 12px; color: var(--accent-blue); }
+.jibosync-state p { margin: 0; font-size: 14px; }
+.jibosync-state .jibosync-title { font-size: 18px; font-weight: 700; }
+#jibosync-when { color: var(--muted); }
+.jibosync-state.is-warn { color: #8a4b00; background: #fff3d6; }
+.jibosync-state.is-warn .icon, .jibosync-state.is-warn #jibosync-when { color: inherit; }
+#jibosync h3 { margin: 24px 0 0; font-size: 15px; }
+#jibosync .btn[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+.jibosync-robots { list-style: none; margin: 0; padding: 0; }
+.jibosync-robots li { display: flex; flex-wrap: wrap; align-items: center; padding: 12px 0; line-height: 1.4; }
+.jibosync-robots li + li { border-top: 1px solid var(--line); }
+.jibosync-robots img { width: 40px; height: 40px; margin-right: 12px; }
+.jibosync-robots strong { display: block; }
+.jibosync-robots .jibosync-main { flex-basis: 8.5em; padding-right: 12px; } /* larger text: the button moves below instead of squeezing the name */
+.jibosync-robots .btn { margin: 4px 0 4px auto; }
+.jibosync-self { margin-right: 8px; color: var(--muted); font-size: 14px; }
+.jibosync-pill { display: inline-block; margin-top: 4px; padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--accent-dark); background: var(--accent-dim); }
+.jibosync-pill.is-warn { color: #8a4b00; background: #fff3d6; }
+.jibosync-tip { width: 100%; margin: 4px 0 0; padding-left: 52px; font-size: 14px; }
+#jibosync details { margin-top: 12px; font-size: 14px; line-height: 1.5; overflow-wrap: break-word; }
+#jibosync summary { padding: 6px 0; font-weight: 600; cursor: pointer; }
+#jibosync details ul { margin: 0; padding-left: 20px; }
+#jibosync details p { margin: 12px 0 0; }
+:root[data-appearance="dark"] .jibosync-state .icon, :root[data-appearance="dark"] .jibosync-pill { color: var(--jibo-blue); }
+:root[data-appearance="dark"] .jibosync-state.is-warn, :root[data-appearance="dark"] .jibosync-pill.is-warn { color: #ffd88a; background: #3a2c10; }
+:root[data-appearance="dark"] .jibosync-state.is-warn .icon { color: inherit; }
 .store-mix select { flex: 1; min-width: 0; }
 .store-mix .form-row { margin: 8px 0; }
 
