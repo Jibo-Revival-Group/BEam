@@ -2,7 +2,7 @@
 
 Fullscreen Be skills in this repo use **swipe down** on the face to leave the skill and return via Be’s normal exit flow.
 
-Used by: `@be/bad-apple`, `@be/doom`, `@be/recipe` (skill-level handler).
+Used by: `@be/bad-apple`, `@be/doom` (skill-level handler).
 
 ## Mechanism
 
@@ -57,10 +57,6 @@ Prevents double-exit if the user swipes twice quickly or if gesture events repea
 ## UI hint
 
 Bad Apple shows a small on-screen hint: “Swipe down to exit”. Consider similar copy for any skill that hides the normal menu chrome.
-
-## Recipe nuance
-
-On some Recipe screens, swipe-down means “back to categories” instead of exiting the whole skill. The same gesture API is used; behavior depends on which view is active. For new simple skills, skill-level exit is enough.
 
 ## Related
 

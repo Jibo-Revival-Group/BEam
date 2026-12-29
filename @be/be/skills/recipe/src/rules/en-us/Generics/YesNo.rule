@@ -1,1 +1,0 @@
-TopRule = $factory:yes_no {%response=this.yes_no._nl%};

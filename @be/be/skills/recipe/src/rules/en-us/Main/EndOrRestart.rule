@@ -1,8 +1,0 @@
-TopRule = $* (
-    $END |
-    $RESTART
-) $*;
-
-END = (end | done | complete) {%response='end'%};
-
-RESTART = (new | restart | search | another | make) {%response='restart'%};

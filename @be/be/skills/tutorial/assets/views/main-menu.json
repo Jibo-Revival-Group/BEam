@@ -59,12 +59,6 @@
             "iconSrc": "assets/icons/radio.png"
         },
         {
-            "id": "recipe",
-            "label": "Cooking",
-            "colors": ["0xFF892F", "0xAF4123"],
-            "iconSrc": "assets/icons/pizza.png"
-        },
-        {
             "id": "bad-apple",
             "label": "Bad Apple",
             "colors": ["0x58586D", "0x282735"],

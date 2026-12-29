@@ -7,7 +7,7 @@ How to show content on Jibo’s **1280×720** face in this repo.
 | Approach | Used by | Best for |
 |----------|---------|----------|
 | **DOM on `document.body`** | Bad Apple, Doom | Fullscreen video, canvas, simple overlays |
-| **PIXI + `jibo.face.views`** | Recipe | Video inside PlayerUI, existing view stack |
+| **PIXI + `jibo.face.views`** | Built-in views | Video inside the existing view stack |
 
 ## DOM on document.body
 
@@ -39,15 +39,15 @@ In `close()`:
 - Pause and detach media elements.
 - `parentNode.removeChild(root)`.
 
-## PIXI via jibo.face.views (Recipe)
+## PIXI via jibo.face.views
 
-Recipe plays video through:
+To play video:
 
 1. Hidden `HTMLVideoElement` (kept alive for decode/audio).
 2. `PIXI.VideoBaseTexture` → `PIXI.Texture` → `PIXI.Sprite` at 1280×720.
-3. Sprite added to the skill’s view / PlayerUI movie clip.
+3. Sprite added to the skill’s view.
 
-**Pros:** Integrates with Recipe’s flows, progress bar, and face view transitions.
+**Pros:** Integrates with flows and face view transitions.
 
 **Cons:** More moving parts; overkill for a single looping clip.
 
@@ -81,7 +81,7 @@ Touch/swipe is handled globally (`screenGesture`), not on individual DOM nodes. 
 |------------|----------------|
 | One fullscreen video | DOM + `<video>` (Bad Apple) |
 | Interactive 2D UI | DOM or PIXI depending on complexity |
-| Multi-step voice + video | PIXI pattern like Recipe |
+| Multi-step voice + video | PIXI |
 | Button grid on the face | MenuView JSON — [menu-views.md](menu-views.md) |
 
 ## Related
@@ -89,4 +89,3 @@ Touch/swipe is handled globally (`screenGesture`), not on individual DOM nodes. 
 - [menu-views.md](menu-views.md) — MenuView configs, press events, MIM menus
 - [assets-and-video.md](assets-and-video.md)
 - [examples/bad-apple.md](../examples/bad-apple.md)
-- [examples/recipe.md](../examples/recipe.md)

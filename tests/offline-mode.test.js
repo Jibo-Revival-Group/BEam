@@ -54,6 +54,11 @@ const linesOf = (s, context) => {
     nlu.choose = choose;
     return Array.from(all);
 };
+// There is no Recipes skill: asking for it gets the original line about recipes, never a launch.
+data.rows.filter(x => x[3] === '@be/recipe').forEach(x => {
+    const reply = dispatch.reply(data, x[0], x);
+    assert.strictEqual(reply.match.skillID, '@be/nimbus', x[0]); assert(/I can't get you recipes/.test(esml(reply)), x[0]);
+});
 let r = dispatch.reply(data, 'what time is it', row('what time is it'));
 assert.deepStrictEqual([r.nlu.intent, r.match.skillID, r.match.onRobot, r.asr.text], ['askForTime', '@be/clock', true, 'what time is it']);
 r = dispatch.reply(data, 'set a timer for five minutes', row('set a timer for five minutes'));

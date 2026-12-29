@@ -33,12 +33,6 @@ Listen to live iHeartRadio stations. Pick a kind of music and Jibo plays it, and
 
 Swipe through the stations on his screen and tap one, or just say its name. There's music like pop, jazz, country and classical, plus news, sports and comedy.
 
-# recipe
-Jibo helps you cook. He finds something to make, then reads you the ingredients and steps while you work.
-
-## How it works
-Tell him what you feel like, such as chicken, fish or dessert, or ask him to surprise you. Pick a recipe, get your ingredients ready, and he takes you through it one step at a time.
-
 # gallery
 Look back at the photos Jibo has taken.
 

@@ -13,7 +13,7 @@ Located in `@be/be/node_modules/jibo-dev/`:
 | Script | Skill |
 |--------|--------|
 | `build-bad-apple.js` | `@be/bad-apple` |
-| `build-recipe.js` | `@be/recipe` |
+| `build-recipe.js` | the separate Recipes pack |
 | `build-doom.js` | `@be/doom` |
 
 Usage:
@@ -34,7 +34,7 @@ Type-only tsify warnings do not block the build. **`BUILD ERROR`** means fix and
 ### What gets bundled
 
 - TypeScript under `src/`
-- `require()`’d JSON and flow files (Recipe bundles data files; `.mim` files are often read at runtime)
+- `require()`’d JSON and flow files (`.mim` files are often read at runtime)
 
 Large binaries (**video**, **music**) are **not** bundled — they stay on disk under paths listed in the skill’s `package.json` `files` array.
 

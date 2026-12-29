@@ -6,7 +6,7 @@ How to ship and play media files from Be skills on Jibo.
 
 Do not pass raw relative paths like `./video/foo.mp4` directly to `<video src>` in Be — they resolve against the host document, not your skill pack.
 
-Use Jibo’s asset helper (Recipe pattern):
+Use Jibo’s asset helper:
 
 ```typescript
 const uri = jibo.utils.PathUtils.getAssetUri('video/bad-apple.mp4', this.assetPack);
@@ -14,8 +14,6 @@ video.src = uri;
 ```
 
 Bad Apple also falls back to `file://` + disk path when probing local dev layouts.
-
-In Recipe, `resolveAssetUri()` in `src/index.ts` wraps the same API for all `./video/...` references.
 
 ## Video encoding (robot compatibility)
 
@@ -37,8 +35,6 @@ Guidelines:
 - **480p–720p** — balance quality and decode cost on the robot.
 - **Baseline profile** — widest hardware/software decode support.
 - **Avoid AV1** — fails or stutters on old Electron even if it plays on a dev machine.
-
-Recipe’s existing videos target **1280×720** H.264; see `@be/recipe/ADD.md` Step 1 for the same advice.
 
 ## Shipping files
 

@@ -1,9 +1,0 @@
-TopRule = $* (
-    ready |
-    go |
-    continue |
-    forward |
-    proceed |
-    start |
-    onward
-) $* {response='ready'};

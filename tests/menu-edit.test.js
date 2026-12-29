@@ -48,6 +48,11 @@ try {
     ['not json', '{}', '{"tree":7}', '[]', 'null'].forEach(raw => quiet(() => { const bad = open(null, raw); assert.deepStrictEqual(tree(bad), stock, 'unreadable: ' + raw); assert.strictEqual(fs.readFileSync(bad.file('layout.unreadable.json'), 'utf8'), raw); assert(bad.view(null).viewConfig.list.length); }));
     l = open([null, { type: 'folder', id: 'bad id', children: [skill('clock')] }, skill('gone'), 5].concat(stock.filter(x => x.id !== 'clock'))); assert.deepStrictEqual(all(tree(l)), everything, 'a damaged folder is repaired, not lost'); l.view(null);
 
+    // Recipes was built in until 3.3: its button goes, a folder keeps its name and its pizza icon, a folder with nothing else goes.
+    l = open([skill('recipe'), folder('folder-food', [skill('recipe'), skill('clock')], { icon: 'resources/icons/pizza.png' })].concat(stock.filter(x => x.id !== 'clock')));
+    assert(!all(tree(l)).includes('recipe')); assert.deepStrictEqual(tree(l)[0], folder('folder-food', [skill('clock')], { icon: 'resources/icons/pizza.png' }));
+    l = open([folder('folder-food', [skill('recipe')])].concat(stock)); assert.deepStrictEqual(tree(l), stock);
+
     // Fun stuff's lock
     l = open(); const change = work => { const c = clone(tree(l)); work(c); return () => l.save(c); };
     [c => { fun(c).name = 'X'; }, c => { fun(c).colors[0] = '#000000'; }, c => { fun(c).children.reverse(); }, c => { fun(c).minis = true; }, c => { c.push(fun(c).children.pop()); }, c => { fun(c).children.push(c.shift()); }, c => { c.splice(c.indexOf(fun(c)), 1); }].forEach(work => assert.throws(change(work)));

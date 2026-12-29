@@ -29,7 +29,7 @@ flowchart LR
 
 ## Skill identity
 
-- Skill IDs look like npm package names, e.g. `@be/bad-apple`, `@be/recipe`.
+- Skill IDs look like npm package names, e.g. `@be/bad-apple`, `@be/clock`.
 - Each skill is an **asset-pack**: a folder with `index.html`, bundled `index.js`, assets, and a `launch.rule` for voice.
 
 ## On-disk layout (important for SSM)
