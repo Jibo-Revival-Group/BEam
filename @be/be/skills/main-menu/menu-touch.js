@@ -6,6 +6,7 @@ const art = require('./menu-art');
 
 const layout = () => require('../../beacon/lib/menu-layout');
 const HOLD = 500, SLOP = 25, ROLL = 45, IDLE = 60000, DIM = 0.18;
+const PHANTOM = 358; // some panels press this row by themselves; Jibo's TouchManager ignores taps there too
 const BUBBLE = { w: 392, row: 104, pad: 12, r: 48, tail: 24 };
 
 // Jibo's panel feeds two X pointer drivers: one puts the pointer under the finger, the other (a touchpad driver, turned a
@@ -22,7 +23,7 @@ function steady() {
 }
 function listen(down, move, up) {
     const settle = steady();
-    const on = (name, f, sure) => { const h = e => { const p = settle(e.clientX, e.clientY, sure); f(p.x, p.y); }; window.addEventListener(name, h, true); return () => window.removeEventListener(name, h, true); };
+    const on = (name, f, sure) => { const h = e => { if (name === 'mousedown' && e.clientY === PHANTOM) { return; } const p = settle(e.clientX, e.clientY, sure); f(p.x, p.y); }; window.addEventListener(name, h, true); return () => window.removeEventListener(name, h, true); };
     const off = [on('mousedown', down, true), on('mousemove', move), on('mouseup', up, true)];
     return () => off.forEach(f => f());
 }

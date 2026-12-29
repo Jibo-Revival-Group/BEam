@@ -16,7 +16,8 @@ function show(config, state) {
     return { stage, actions };
 }
 // The menu's own files run as shipped, with jibo stubbed.
-global.window = { addEventListener() {}, removeEventListener() {} };
+const hands = {};
+global.window = { addEventListener(name, f) { hands[name] = f; }, removeEventListener() {} };
 const load = Module._load; let touch;
 Module._load = function (name) { return name === 'jibo' ? { face: { views } } : load.apply(this, arguments); };
 try { touch = require('../@be/be/skills/main-menu/menu-touch'); } finally { Module._load = load; }
@@ -42,6 +43,13 @@ try {
     assert.strictEqual(listeners.length, 0, 'listener removed once attached');
     assert(folder.viewConfig.list.some(b => b.id === 'dance')); assert.strictEqual(selected('dance'), 'dance');
     assert.strictEqual(selected('__back'), '__menu'); let back; node.options.getConfig(c => { back = c; }); assert.strictEqual(back.viewConfig.id, initial.viewConfig.id);
+    // A press on row 358 comes from the panel itself and must not start a hold; a finger one row up does.
+    views.currentView._list = { elementDimensions: { width: 300, height: 300 }, componentList: [{ id: 'dance', display: { x: 500, y: 200 } }] };
+    const later = global.setTimeout; let holds = 0; global.setTimeout = () => { holds++; };
+    try {
+        hands.mousedown({ clientX: 600, clientY: 358 }); assert.strictEqual(holds, 0, 'phantom press');
+        hands.mousedown({ clientX: 600, clientY: 357 }); assert.strictEqual(holds, 1, 'real press');
+    } finally { global.setTimeout = later; }
     // Holding a tile leaves the menu step for the tips step, which goes back to the menu or closes.
     assert.strictEqual(selected('__tips:clock'), '__tips'); assert.strictEqual(skill._beamHeld, 'clock');
     const tips = flow[node.transitions.find(t => t.value === '__tips').to](); assert(tips.transitions.some(t => t.value === '__menu' && t.to === mainId)); assert(tips.transitions.every(t => flow[t.to]));
