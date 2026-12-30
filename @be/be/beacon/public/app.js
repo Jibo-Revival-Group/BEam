@@ -600,7 +600,7 @@
         input.disabled = false;
         $('#beta-updates-status').textContent = data.beta
             ? (data.enabled ? 'Jibo is on beta ' + version + '.' : 'Jibo is still on beta ' + version + '. He keeps it until a newer normal update comes out.')
-            : 'Jibo is on ' + version + ', a normal version.' + (data.enabled ? ' He installs the next beta like any other update.' : '');
+            : 'Jibo is on ' + version + ', a normal version.' + (data.enabled ? ' If he’s on the tester list, he installs the next beta like any other update.' : '');
     }
     function loadBetaUpdates () { return api('GET', '/api/beta-updates').then(showBetaUpdates); }
 
@@ -608,7 +608,7 @@
         var input = this, enabled = input.checked;
         input.checked = !enabled;   // until it is saved
         (enabled ? ask({ title: 'Turn on beta updates?', cancel: 'Not now', ok: 'Turn on',
-            text: 'Jibo gets new features before everyone else. They aren’t finished, so some things may not work. Make a backup first. ' +
+            text: 'Jibo gets new features before everyone else. They aren’t finished, so some things may not work. Make a backup with BEep on a computer first. ' +
                 'You can turn this off at any time, but he can’t go straight back: he keeps the beta until the next normal update comes out.' }) : Promise.resolve(true)).then(function (yes) {
             if (!yes) { return; }
             input.disabled = true;
