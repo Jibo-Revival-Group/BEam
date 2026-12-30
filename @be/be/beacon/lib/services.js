@@ -5,6 +5,9 @@
  */
 const http = require('http');
 
+// Only Jibo himself reaches these (BEnch advanced-security, OWN_PORTS), so a browser can't open their pages.
+const ONLY_JIBO = [8181, 8488, 8585, 8668, 8778];
+
 function get(port, path, limit) {
     return new Promise((resolve, reject) => {
         const request = http.get({ host: '127.0.0.1', port: port, path: path }, response => {
@@ -24,7 +27,7 @@ function list(registryPort) {
         const records = (JSON.parse(r.body).records || []).filter(s => s && typeof s.name === 'string' && Number.isInteger(s.port));
         return Promise.all(records.map(s => get(s.port, '/index.html', 64 * 1024).then(page => {
             const title = page.status === 200 && /<title>([^<]{1,80})<\/title>/i.exec(page.body);
-            return { name: s.name, port: s.port, page: page.status === 200, title: title ? title[1].trim() : null, up: true };
+            return { name: s.name, port: s.port, page: page.status === 200 && ONLY_JIBO.indexOf(s.port) < 0, title: title ? title[1].trim() : null, up: true };
         }, () => ({ name: s.name, port: s.port, page: false, title: null, up: false }))));
     }).then(services => services.sort((a, b) => a.name.localeCompare(b.name)));
 }

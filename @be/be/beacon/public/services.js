@@ -4,7 +4,7 @@
     var $ = function (id) { return document.getElementById(id); };
     var services = [], current = null, frames = {}, recordings = null, pausedAt = 0;
     function label(s) { return s.title || s.name.replace(/-/g, ' ').replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); }); }
-    function pageUrl(s) { return location.protocol + '//' + location.hostname + ':' + s.port + '/index.html'; }
+    function pageUrl(s) { return location.protocol + '//' + location.hostname + ':' + s.port + '/index.html?' + Date.now(); }   // new each time: these pages don't tell the browser when they changed
     function show(s) {
         current = s.name;
         Array.prototype.forEach.call($('list').children, function (b) { b.setAttribute('aria-current', String(b.dataset.name === s.name)); });
@@ -15,7 +15,7 @@
         if (s.page && !frames[s.port]) { var f = document.createElement('iframe'); f.title = label(s); f.src = pageUrl(s); $('frames').appendChild(f); frames[s.port] = f; opened[s.port] = Date.now(); }
         Object.keys(frames).forEach(function (port) { frames[port].classList.toggle('behind', Number(port) !== s.port || !!recordings); });
         if (s.page) { $('open').href = pageUrl(s); }
-        else { $('empty').textContent = s.up ? 'This service runs, but it has no web page of its own.' : 'This service is registered but did not answer.'; }
+        else { $('empty').textContent = s.up ? 'This service runs, but it has no web page you can open.' : 'This service is registered but did not answer.'; }
         if (recordings) { fence(); timeLabel(); loadReplay(); }
         history.replaceState(null, '', '#' + s.name);
     }
@@ -62,7 +62,7 @@
         if (s && s.page && !rec) { $('empty').hidden = false; $('empty').textContent = frames[s.port] ? 'Getting the recording…' : 'No recording for this page: open a page before pausing and it records its last minute.'; return; }
         if (!rec) { return; }
         $('empty').hidden = true; replayAt = sliderTime();
-        $('still').src = pageUrl(s) + '?beaconReplay=' + Date.now();
+        $('still').src = pageUrl(s) + '&beaconReplay=' + Date.now();
     }
     function control(play) {
         var s = selected();
