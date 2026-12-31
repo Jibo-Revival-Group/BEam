@@ -600,7 +600,7 @@
         input.disabled = false;
         $('#beta-updates-status').textContent = data.beta
             ? (data.enabled ? 'Jibo is on beta ' + version + '.' : 'Jibo is still on beta ' + version + '. He keeps it until a newer normal update comes out.')
-            : 'Jibo is on ' + version + ', a normal version.' + (data.enabled ? ' If he’s on the tester list, he installs the next beta like any other update.' : '');
+            : 'Jibo is on ' + version + ', a normal version.' + (data.enabled ? ' He installs the next beta like any other update.' : '');
     }
     function loadBetaUpdates () { return api('GET', '/api/beta-updates').then(showBetaUpdates); }
 
