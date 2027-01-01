@@ -210,18 +210,20 @@ module.exports = app => {
             return screens.confirm({ section: 'jibo', side: { image: i.icon || i.banner, contain: true, icon: 'delete' }, title: 'Remove ' + i.name + '?', text: skill ? 'Remove keeps its settings and saves for next time. Remove all deletes them too.' : i.here.active ? 'Jibo goes back to his normal look.' : '',
                 yes: 'Remove', run: () => gone(false), also: skill ? { label: 'Remove all', run: () => gone(true) } : null, no: 'Keep it', then: () => app.back(app.stack.length > 2 && !i.entry ? 2 : 1) });
         }),
-        // A skill's own settings: switches, sliders and words here; pictures and music from a phone.
+        // A skill's own settings: switches, sliders, choices and words here; pictures and music from a phone.
         settings: a => find('skill', a.key).then(i => app.get('skills/settings?id=' + encodeURIComponent(i.here.packageName)).then(s => [i, s])).then(r => {
             const i = r[0], values = r[1].values, put = (id, v) => { const body = { values: {} }; body.values[id] = v; return app.api('POST', 'skills/settings?id=' + encodeURIComponent(i.here.packageName), body); };
             return p.cards('store', i.name, back, r[1].settings.map(s => {
-                const v = values[s.id], card = { label: s.label, icon: { text: 'edit', slider: 'tune', image: 'image', music: 'music-note', boolean: 'check' }[s.type] };
+                const v = values[s.id], card = { label: s.label, icon: { text: 'edit', slider: 'tune', image: 'image', music: 'music-note', boolean: 'check', select: 'tune' }[s.type] };
                 if (s.type === 'boolean') { return Object.assign(card, { on: v, value: onOff(v), tap: () => app.save(() => put(s.id, !v)) }); }
                 if (s.type === 'text') { return Object.assign(card, { value: v || 'Not set', tap: () => app.type({ prompt: s.label, text: v || '', max: s.maxLength }, text => app.save(() => put(s.id, text))) }); }
                 if (s.type === 'slider') { return Object.assign(card, { value: String(v), tap: go('slider', { name: s.label, setting: s, value: v, colors: i.colors, save: n => put(s.id, n) }) }); }
+                if (s.type === 'select') { return Object.assign(card, { value: s.options.filter(o => o.value === v)[0].label, tap: go('choices', { setting: s, value: v, colors: i.colors, save: x => put(s.id, x) }) }); }
                 return Object.assign(card, { value: v ? 'Set' : 'Not set', tap: go('store-link') });
             }), { colors: i.colors });
         }),
         'store-link': () => p.link('store', app.link('store'), back, 'Finish on your phone', 'Scan this to choose the file. It opens the Store, where this skill has a Settings button.'),
+        choices: a => p.cards('store', a.setting.label, back, a.setting.options.map(o => ({ icon: 'tune', label: o.label, on: o.value === a.value, tap: () => app.save(() => a.save(o.value), () => app.back()) })), { colors: a.colors }),
         slider: a => {
             const s = a.setting; let v = a.value; const places = (String(s.step).split('.')[1] || '').length, clean = n => Number(Math.max(s.min, Math.min(s.max, s.min + Math.round((n - s.min) / s.step) * s.step)).toFixed(places));
             const bar = { x: 584, y: 130, w: 650, h: 330, paint: (ctx, w) => { ui.text(ctx, String(v), w / 2, 0, { size: 150, width: w, center: true }); ctx.fillStyle = 'rgba(0,0,0,0.35)'; art.rounded(ctx, 20, 232, w - 40, 48, 24); ctx.fill(); const k = 20 + (w - 88) * (v - s.min) / (s.max - s.min); ctx.fillStyle = '#FFFFFF'; art.rounded(ctx, 20, 232, k + 28, 48, 24); ctx.fill(); ctx.beginPath(); ctx.arc(k + 24, 256, 42, 0, 7); ctx.fill(); } };

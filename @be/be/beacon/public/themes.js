@@ -304,9 +304,13 @@
                     label.htmlFor = fieldId; row.appendChild(label);
                     if (s.type === 'image' || s.type === 'music') { fileField(row, s, values[s.id]); }
                     else {
-                        input = document.createElement('input'); input.id = fieldId;
+                        input = document.createElement(s.type === 'select' ? 'select' : 'input'); input.id = fieldId;
                         if (s.type === 'text') { input.type = 'text'; input.maxLength = s.maxLength; input.value = values[s.id]; }
                         if (s.type === 'boolean') { input.type = 'checkbox'; input.checked = values[s.id]; input.setAttribute('role', 'switch'); }
+                        if (s.type === 'select') {
+                            s.options.forEach(function (o) { var option = el('option', null, o.label); option.value = o.value; input.appendChild(option); });
+                            input.value = values[s.id];
+                        }
                         if (s.type === 'slider') {
                             input.type = 'range'; input.min = s.min; input.max = s.max; input.step = s.step; input.value = values[s.id];
                             shown = el('output', 'skill-setting-value', String(values[s.id]));

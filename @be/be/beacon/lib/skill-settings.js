@@ -4,11 +4,13 @@
 //   /opt/jibo/Knowledge/<skill>/settings.json  {"<id>": value}; image and music values are absolute file paths
 //   (in /opt/jibo/Knowledge/<skill>/settings/) or null.
 const fs = require('fs'), path = require('path'), paths = require('./paths');
-const TYPES = ['image', 'music', 'text', 'boolean', 'slider'];
+const TYPES = ['image', 'music', 'text', 'boolean', 'slider', 'select'];
 const FILES = { image: { exts: ['png', 'jpg', 'jpeg', 'gif', 'webp'], max: 10 * 1024 * 1024 },
     music: { exts: ['mp3', 'm4a', 'aac', 'wav', 'ogg'], max: 30 * 1024 * 1024 } };
 function fail(message, status) { const error = new Error(message); error.status = status || 400; return error; }
 const number = value => typeof value === 'number' && isFinite(value);
+
+const offers = (s, value) => s.options.some(o => o.value === value);
 
 // manifest.json "settings" -> a clean list, or a thrown message for the installer.
 function schema(list) {
@@ -34,6 +36,16 @@ function schema(list) {
             if (![out.min, out.max, out.step].every(number) || out.min >= out.max || out.step <= 0) throw fail('setting ' + s.id + ': needs min < max and a step above 0');
             out.default = s.default === undefined ? out.min : s.default;
             if (!number(out.default) || out.default < out.min || out.default > out.max) throw fail('setting ' + s.id + ': default must be between min and max');
+        } else if (s.type === 'select') {
+            if (!Array.isArray(s.options) || s.options.length < 2 || s.options.length > 50) throw fail('setting ' + s.id + ' needs 2 to 50 options');
+            out.options = s.options.map(o => {
+                const value = o && typeof o === 'object' ? o.value : o, label = o && typeof o === 'object' && o.label !== undefined ? o.label : value;
+                if (![value, label].every(t => typeof t === 'string' && t.trim() && t.length <= 60)) throw fail('setting ' + s.id + ': each option is text, or a value and a label, of up to 60 characters');
+                return { value: value, label: label.trim() };
+            });
+            if (out.options.some((o, i) => out.options.findIndex(x => x.value === o.value) !== i)) throw fail('setting ' + s.id + ': options must be different');
+            out.default = s.default === undefined ? out.options[0].value : s.default;
+            if (!offers(out, out.default)) throw fail('setting ' + s.id + ': default must be one of its options');
         } else out.default = null; // image / music: none until the owner picks a file
         return out;
     });
@@ -52,7 +64,7 @@ function values(item) {
     (item.manifest.settings || []).forEach(s => {
         const value = saved[s.id];
         out[s.id] = s.type === 'image' || s.type === 'music' ? (typeof value === 'string' && fs.existsSync(value) ? value : null)
-            : value === undefined ? s.default : value;
+            : value === undefined || (s.type === 'select' && !offers(s, value)) ? s.default : value; // an update can drop the chosen option
     });
     return out;
 }
@@ -61,7 +73,7 @@ function setting(item, id) {
     if (!s) throw fail('This skill has no setting ' + id);
     return s;
 }
-// Text, switches and sliders from the popup.
+// Text, switches, sliders and dropdowns from the popup.
 function save(item, input) {
     const saved = read(item);
     Object.keys(input || {}).forEach(id => {
@@ -70,6 +82,7 @@ function save(item, input) {
         if (s.type === 'text' && (typeof value !== 'string' || value.length > s.maxLength)) throw fail(s.label + ' must be text of up to ' + s.maxLength + ' characters');
         if (s.type === 'boolean' && typeof value !== 'boolean') throw fail(s.label + ' must be on or off');
         if (s.type === 'slider' && (!number(value) || value < s.min || value > s.max)) throw fail(s.label + ' must be between ' + s.min + ' and ' + s.max);
+        if (s.type === 'select' && !offers(s, value)) throw fail(s.label + ' must be one of its options');
         saved[id] = value;
     });
     write(item, saved);

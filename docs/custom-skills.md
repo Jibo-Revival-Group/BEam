@@ -142,7 +142,8 @@ A skill can list settings in `manifest.json`. BEacon then shows a **Settings** b
   { "id": "alarm", "type": "music", "label": "Alarm sound" },
   { "id": "petName", "type": "text", "label": "Pet name", "default": "Blob", "maxLength": 20 },
   { "id": "loud", "type": "boolean", "label": "Loud mode", "default": false },
-  { "id": "speed", "type": "slider", "label": "Speed", "min": 1, "max": 10, "step": 1, "default": 5 }
+  { "id": "speed", "type": "slider", "label": "Speed", "min": 1, "max": 10, "step": 1, "default": 5 },
+  { "id": "mood", "type": "select", "label": "Mood", "options": ["Happy", { "value": "grumpy", "label": "A bit grumpy" }], "default": "Happy" }
 ]
 ```
 
@@ -151,6 +152,10 @@ A skill can list settings in `manifest.json`. BEacon then shows a **Settings** b
   they are chosen.
 - `text` (`maxLength` 1–1000, default 200), `boolean`, `slider` (`min`, `max`, `step`; `default` between them) are
   saved with the popup's Save button.
+- `select` is a dropdown. `options` lists 2 to 50 choices, each one text or a `value` (what the skill reads) and a
+  `label` (what the owner sees), up to 60 characters. Without a `default` it starts on the first. If an update drops
+  the chosen option, BEacon shows the default, so treat a value you don't know as your default. It needs 5x1
+  3.3.1: older Jibos can't install the skill, so set `supported` to `3.3.1`.
 
 The skill reads its values from its own Knowledge folder, which needs no permission:
 `/opt/jibo/Knowledge/<skill>/settings.json` (`<skill>` is the package name without `@be/`). It holds
