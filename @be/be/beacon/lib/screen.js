@@ -183,6 +183,8 @@ function nextBlit () {
         let done = false;
         const finish = () => { if (!done) { done = true; resolve(); } };
         blitWaiters.push(finish);
+        const jibo = getJibo();
+        if (jibo && jibo.face) { jibo.face._lastFrame = null; }  // a still eye isn't redrawn: ask for one
         setTimeout(() => {
             if (done) { return; }
             try { blitNow(); } catch (err) { /* fall back below */ }

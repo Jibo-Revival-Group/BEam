@@ -22,7 +22,9 @@ Module._load = function (request) {
 const screen = require(path.join(__dirname, '..', '@be', 'be', 'beacon', 'lib', 'screen.js'));
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+face._lastFrame = [1];
 const first = screen.capture(42);
+assert.strictEqual(face._lastFrame, null, 'a capture makes a still face draw again');
 face.render();  // the face draws its next frame; that frame is copied for the capture
 first.then((buf) => {
     assert(Buffer.isBuffer(buf) && buf.length > 0, 'capture returns a JPEG');
